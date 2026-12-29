@@ -7,20 +7,23 @@ const os = require("os");
 
 const MAX_INPUT_BYTES = 16 * 1024 * 1024; // 16 MiB fail-closed cap
 const SCHEMA_VERSION = "pysal-cli/1.0";
-const VERSION = "0.1.0";
+const VERSION = "0.2.1";
 
 const SUBCOMMANDS = new Set([
   "weights",
   "moran",
+  "moran-bv",
   "lisa",
   "geary",
   "hotspot",
   "ripley",
   "sar",
   "sem",
+  "sdm",
   "gwr",
   "audit",
   "diff",
+  "export-geojson",
   "render-svg",
   "render-html",
 ]);
@@ -35,19 +38,22 @@ function printHelp() {
     "  node tools/pysal.cjs diff <file_a> <file_b> [options]",
     "",
     "Subcommands:",
-    "  weights      Build spatial weights (knn, queen, rook, distance, kernel) and diagnostics",
-    "  moran        Global Moran's I (Normal, Randomization, SplitMix64 permutation)",
-    "  lisa         Local Moran's I_i (LISA) with HH/LL/HL/LH cluster classification",
-    "  geary        Global Geary's C spatial autocorrelation",
-    "  hotspot      Getis-Ord General G and Local Gi / Gi* hotspot/coldspot analysis",
-    "  ripley       2D Ripley's K(r), Besag L(r)-r, G-function, and Clark-Evans index R",
-    "  sar          OLS + LM/RLM diagnostics + Exact Concentrated ML SAR + spillover impacts",
-    "  sem          OLS + Exact Concentrated ML Spatial Error Model (SEM)",
-    "  gwr          Geographically Weighted Regression with golden-section AICc bandwidth",
-    "  audit        Run independent ESDA + SPREG audit verification certificates (exit 3 on fail)",
-    "  diff         Compare two spatial datasets (e.g. m vs km unit twin; exit 3 on drift > tol)",
-    "  render-svg   Render offline 3-panel SVG (Moran scatterplot + LISA map + distribution)",
-    "  render-html  Render offline HTML5 spatial analytics & econometrics dashboard",
+    "  weights         Build spatial weights (knn, queen, rook, distance, kernel) / export .gal|.gwt",
+    "  moran           Global Moran's I (Normal, Randomization, SplitMix64 permutation)",
+    "  moran-bv        Bivariate Global Moran's I (x_i vs spatial lag of y)",
+    "  lisa            Local Moran's I_i (LISA) with HH/LL/HL/LH cluster classification",
+    "  geary           Global Geary's C spatial autocorrelation",
+    "  hotspot         Getis-Ord General G and Local Gi / Gi* hotspot/coldspot analysis",
+    "  ripley          2D Ripley's K(r), Besag L(r)-r, G-function, and Clark-Evans index R",
+    "  sar             OLS + LM/RLM diagnostics + Exact Score-Refined ML SAR + spillover impacts",
+    "  sem             OLS + Exact Score-Refined ML Spatial Error Model (SEM)",
+    "  sdm             OLS + Exact Score-Refined ML Spatial Durbin Model (SDM) + impacts",
+    "  gwr             Geographically Weighted Regression with golden-section AICc bandwidth",
+    "  audit           Run independent ESDA + SPREG (+ optional --with-gwr) certificates (exit 3 on fail)",
+    "  diff            Compare two spatial datasets (e.g. m/km/ft unit twin; exit 3 on drift > tol)",
+    "  export-geojson  Export RFC 7946 GeoJSON FeatureCollection enriched with LISA & Gi* results",
+    "  render-svg      Render offline 3-panel SVG (Moran scatterplot + LISA map + distribution)",
+    "  render-html     Render offline HTML5 spatial analytics & econometrics dashboard",
     "",
     "Common Options:",
     "  --stdin                  Read raw bytes from stdin (max 16 MiB; UTF-8/UTF-16 LE/BE BOM)",
@@ -70,6 +76,9 @@ function printHelp() {
     "  --kind <gistar|gi>       Local Getis-Ord variant (default: gistar)",
     "  --min-moran <float>      Audit CI gate threshold for Global Moran's I",
     "  --no-spreg               Skip SPREG checks during audit",
+    "  --with-gwr               Include GWR AICc + audit_gwr checks during audit",
+    "  --export-gal             Export weights in GeoDa/PySAL .gal format (weights subcommand)",
+    "  --export-gwt             Export weights in GeoDa/PySAL .gwt format (weights subcommand)",
     "  --tol <float>            Drift tolerance for diff subcommand (default: 1e-9)",
     "  --title <string>         Report title for render-svg / render-html",
     "  --help | -h              Show help",
@@ -271,6 +280,12 @@ function parseArgs(argv) {
       exclusive = true;
     } else if (arg === "--no-spreg") {
       opts.with_spreg = false;
+    } else if (arg === "--with-gwr") {
+      opts.with_gwr = true;
+    } else if (arg === "--export-gal") {
+      opts.export_format = "gal";
+    } else if (arg === "--export-gwt") {
+      opts.export_format = "gwt";
     } else if (arg === "--inverse-distance") {
       opts.binary = false;
     } else if (valueFlags.has(arg)) {
@@ -420,14 +435,17 @@ async function main() {
       const dispatch = {
         weights: bundle.cli_weights,
         moran: bundle.cli_moran,
+        "moran-bv": bundle.cli_moran_bv,
         lisa: bundle.cli_lisa,
         geary: bundle.cli_geary,
         hotspot: bundle.cli_hotspot,
         ripley: bundle.cli_ripley,
         sar: bundle.cli_sar,
         sem: bundle.cli_sem,
+        sdm: bundle.cli_sdm,
         gwr: bundle.cli_gwr,
         audit: bundle.cli_audit,
+        "export-geojson": bundle.cli_export_geojson,
         "render-svg": bundle.cli_render_svg,
         "render-html": bundle.cli_render_html,
       };
@@ -451,7 +469,10 @@ async function main() {
 
   const exitCode = typeof envelope.exit_code === "number" ? envelope.exit_code : 2;
   const isArtifact =
-    (cmd === "render-svg" || cmd === "render-html") &&
+    (cmd === "render-svg" ||
+      cmd === "render-html" ||
+      cmd === "export-geojson" ||
+      (cmd === "weights" && Boolean(opts.export_format))) &&
     exitCode === 0 &&
     typeof envelope.artifact === "string";
   const outputText = isArtifact ? envelope.artifact : JSON.stringify(envelope, null, 2) + "\n";

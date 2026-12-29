@@ -289,7 +289,136 @@ pub fn cli_weights(raw : Bytes, opts_json : String) -> String {
     Ok(w) => w
     Err(e) => return err_envelope("weights", e.message())
   }
+  let export_fmt = opt_string(opts, "export_format", "")
+  if export_fmt == "gal" {
+    match @pysal.to_gal(w, ids=ds.ids) {
+      Ok(txt) => return artifact_envelope("weights", txt)
+      Err(e) => return err_envelope("weights", e.message())
+    }
+  } else if export_fmt == "gwt" {
+    match @pysal.to_gwt(w, ids=ds.ids) {
+      Ok(txt) => return artifact_envelope("weights", txt)
+      Err(e) => return err_envelope("weights", e.message())
+    }
+  } else if export_fmt.length() > 0 {
+    return err_envelope(
+      "weights",
+      "unknown weights export format '" + export_fmt + "' (expected gal or gwt)",
+    )
+  }
   ok_envelope("weights", w.diagnostics().to_json_value())
+}
+
+///|
+#export_name("cli_moran_bv")
+pub fn cli_moran_bv(raw : Bytes, opts_json : String) -> String {
+  let opts = match parse_opts_map(opts_json) {
+    Ok(o) => o
+    Err(e) => return err_envelope("moran-bv", e.message())
+  }
+  let ds = match @pysal.parse_spatial_bytes(raw) {
+    Ok(d) => d
+    Err(e) => return err_envelope("moran-bv", e.message())
+  }
+  let (y_name, y) = match pick_y_col(ds, opts) {
+    Ok(p) => p
+    Err(e) => return err_envelope("moran-bv", e.message())
+  }
+  let (x_names, x_cols) = match pick_x_cols(ds, y_name, opts) {
+    Ok(p) => p
+    Err(e) => return err_envelope("moran-bv", e.message())
+  }
+  let w = match build_weights_from_opts(ds, opts) {
+    Ok(w) => w
+    Err(e) => return err_envelope("moran-bv", e.message())
+  }
+  let perms = opt_int(opts, "permutations", 999)
+  let seed = opt_int(opts, "seed", 42).to_uint64()
+  match @pysal.moran_bivariate(x_cols[0], y, w, permutations=perms, seed~) {
+    Ok(res) => {
+      let out : Map[String, Json] = Map([])
+      out.set("x_column", Json::string(x_names[0]))
+      out.set("y_column", Json::string(y_name))
+      out.set("moran_bivariate", res.to_json_value())
+      ok_envelope("moran-bv", Json::object(out))
+    }
+    Err(e) => err_envelope("moran-bv", e.message())
+  }
+}
+
+///|
+#export_name("cli_sdm")
+pub fn cli_sdm(raw : Bytes, opts_json : String) -> String {
+  let opts = match parse_opts_map(opts_json) {
+    Ok(o) => o
+    Err(e) => return err_envelope("sdm", e.message())
+  }
+  let ds = match @pysal.parse_spatial_bytes(raw) {
+    Ok(d) => d
+    Err(e) => return err_envelope("sdm", e.message())
+  }
+  let (y_name, y) = match pick_y_col(ds, opts) {
+    Ok(p) => p
+    Err(e) => return err_envelope("sdm", e.message())
+  }
+  let (x_names, x_cols) = match pick_x_cols(ds, y_name, opts) {
+    Ok(p) => p
+    Err(e) => return err_envelope("sdm", e.message())
+  }
+  let w = match build_weights_from_opts(ds, opts) {
+    Ok(w) => w
+    Err(e) => return err_envelope("sdm", e.message())
+  }
+  let ols = match @pysal.ols_fit(y, x_cols, feature_names=x_names) {
+    Ok(r) => r
+    Err(e) => return err_envelope("sdm", e.message())
+  }
+  let sdm = match @pysal.sdm_ml(y, x_cols, w, feature_names=x_names) {
+    Ok(r) => r
+    Err(e) => return err_envelope("sdm", e.message())
+  }
+  let out : Map[String, Json] = Map([])
+  out.set("ols", ols.to_json_value())
+  out.set("sdm", sdm.to_json_value())
+  ok_envelope("sdm", Json::object(out))
+}
+
+///|
+#export_name("cli_export_geojson")
+pub fn cli_export_geojson(raw : Bytes, opts_json : String) -> String {
+  let opts = match parse_opts_map(opts_json) {
+    Ok(o) => o
+    Err(e) => return err_envelope("export-geojson", e.message())
+  }
+  let ds = match @pysal.parse_spatial_bytes(raw) {
+    Ok(d) => d
+    Err(e) => return err_envelope("export-geojson", e.message())
+  }
+  let (_, y) = match pick_y_col(ds, opts) {
+    Ok(p) => p
+    Err(e) => return err_envelope("export-geojson", e.message())
+  }
+  let w = match build_weights_from_opts(ds, opts) {
+    Ok(w) => w
+    Err(e) => return err_envelope("export-geojson", e.message())
+  }
+  let perms = opt_int(opts, "permutations", 499)
+  let alpha = opt_double(opts, "alpha", 0.05)
+  let seed = opt_int(opts, "seed", 42).to_uint64()
+  let lisa = match @pysal.moran_local(y, w, permutations=perms, alpha~, seed~) {
+    Ok(r) => r
+    Err(e) => return err_envelope("export-geojson", e.message())
+  }
+  let local_g_opt : @pysal.LocalGResult? = match
+    @pysal.getis_ord_local(y, w, kind=GiStar, alpha~) {
+    Ok(g) => Some(g)
+    Err(_) => None
+  }
+  match
+    @pysal.export_enriched_geojson(ds, lisa=Some(lisa), local_g=local_g_opt) {
+    Ok(gj) => artifact_envelope("export-geojson", gj)
+    Err(e) => err_envelope("export-geojson", e.message())
+  }
 }
 
 ///|
@@ -728,6 +857,26 @@ pub fn cli_audit(raw : Bytes, opts_json : String) -> String {
         if !spreg_cert.certified {
           all_ok = false
         }
+        let run_gwr = opt_bool(opts, "with_gwr", false)
+        if run_gwr {
+          let gwr = match
+            @pysal.gwr_select_bandwidth(
+              y,
+              x_cols,
+              ds.points,
+              kernel=Bisquare,
+              mode=AdaptiveKnn,
+              feature_names=x_names,
+            ) {
+            Ok(r) => r
+            Err(e) => return err_envelope("audit", e.message())
+          }
+          let gwr_cert = @pysal.audit_gwr(y, x_cols, ds.points, gwr)
+          out.set("gwr", gwr_cert.to_json_value())
+          if !gwr_cert.certified {
+            all_ok = false
+          }
+        }
       }
       None => ()
     }
@@ -937,6 +1086,18 @@ pub fn cli_render_html(raw : Bytes, opts_json : String) -> String {
               let spreg_cert = @pysal.audit_spreg(
                 y, x_cols, w, ols, lm, sar, sem,
               )
+              let gwr_opt : @pysal.GwrResult? = match
+                @pysal.gwr_select_bandwidth(
+                  y,
+                  x_cols,
+                  ds.points,
+                  kernel=Bisquare,
+                  mode=AdaptiveKnn,
+                  feature_names=x_names,
+                ) {
+                Ok(g) => Some(g)
+                Err(_) => None
+              }
               @pysal.render_spatial_html(
                 title,
                 ds,
@@ -946,6 +1107,7 @@ pub fn cli_render_html(raw : Bytes, opts_json : String) -> String {
                 ols=Some(ols),
                 sar=Some(sar),
                 sem=Some(sem),
+                gwr=gwr_opt,
                 esda_audit=Some(esda_cert),
                 spreg_audit=Some(spreg_cert),
               )

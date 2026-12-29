@@ -284,23 +284,26 @@ pub fn render_spatial_svg(
   let map_p2_y = fn(y : Double) -> Double { p2_y + (max_y - y) / span_y * p2_h }
   if dataset.polygons.length() == dataset.len() && dataset.polygons.length() > 0 {
     for i = 0; i < dataset.polygons.length(); i = i + 1 {
-      let ring = dataset.polygons[i].rings[0]
-      let pbuf = StringBuilder()
-      for v = 0; v < ring.length(); v = v + 1 {
-        if v > 0 {
-          pbuf.write_char(' ')
+      let rings = dataset.polygons[i].rings
+      for r = 0; r < rings.length(); r = r + 1 {
+        let ring = rings[r]
+        let pbuf = StringBuilder()
+        for v = 0; v < ring.length(); v = v + 1 {
+          if v > 0 {
+            pbuf.write_char(' ')
+          }
+          pbuf.write_string(fmt_fixed(map_p2_x(ring[v].x), 1))
+          pbuf.write_char(',')
+          pbuf.write_string(fmt_fixed(map_p2_y(ring[v].y), 1))
         }
-        pbuf.write_string(fmt_fixed(map_p2_x(ring[v].x), 1))
-        pbuf.write_char(',')
-        pbuf.write_string(fmt_fixed(map_p2_y(ring[v].y), 1))
+        buf.write_string(
+          "<polygon points=\"" +
+          pbuf.to_string() +
+          "\" fill=\"" +
+          lisa_color(lisa.clusters[i]) +
+          "\" fill-opacity=\"0.82\" stroke=\"#ffffff\" stroke-width=\"1.2\"/>\n",
+        )
       }
-      buf.write_string(
-        "<polygon points=\"" +
-        pbuf.to_string() +
-        "\" fill=\"" +
-        lisa_color(lisa.clusters[i]) +
-        "\" fill-opacity=\"0.82\" stroke=\"#ffffff\" stroke-width=\"1.2\"/>\n",
-      )
     }
   } else {
     let mut max_li = 0.1

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>moonbit-pysal Offline Browser Spatial Analytics Workbench</title>
+  <style>
+    :root { --bg:#f1f5f9; --card:#ffffff; --ink:#0f172a; --muted:#475569; --line:#cbd5e1; --accent:#2563eb; --ok:#15803d; --err:#b91c1c; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:24px; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,Segoe UI,sans-serif; }
+    main { max-width:1200px; margin:0 auto; }
+    header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:16px; }
+    h1 { margin:0; font-size:22px; }
+    .sub { color:var(--muted); font-size:13px; }
+    .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+    .controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:12px; }
+    label { display:flex; flex-direction:column; font-size:12px; color:var(--muted); gap:4px; }
+    input, select, textarea, button { font:inherit; border:1px solid var(--line); border-radius:6px; padding:7px 9px; background:#fff; color:var(--ink); }
+    textarea { width:100%; min-height:130px; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; }
+    .btn-row { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+    button { cursor:pointer; font-weight:600; }
+    button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+    button:disabled { opacity:0.5; cursor:not-allowed; }
+    .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; margin-bottom:12px; }
+    .card { background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; }
+    .k { font-size:11px; color:var(--muted); }
+    .v { font-size:18px; font-weight:700; margin-top:3px; }
+    .ok { color:var(--ok); }
+    .err { color:var(--err); }
+    #svg-host svg { width:100%; height:auto; display:block; }
+    pre { margin:0; max-height:240px; overflow:auto; background:#0f172a; color:#e2e8f0; padding:12px; border-radius:8px; font-size:12px; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>moonbit-pysal Offline Spatial Analytics Workbench</h1>
+      <div class="sub">100% Client-Side Pure MoonBit (<code>Hibiki2025/pysal@0.2.1</code>) &mdash; Zero CDN, Zero Server, UTF-8/UTF-16 BOM Fail-Closed</div>
+    </div>
+    <div id="engine-status" class="sub">Loading compiled MoonBit bundle&hellip;</div>
+  </header>
+
+  <section class="panel">
+    <div class="controls">
+      <label>Local GeoJSON / CSV File
+        <input id="file-input" type="file" accept=".csv,.geojson,.json,.txt"/>
+      </label>
+      <label>Spatial Weights
+        <select id="weights-sel">
+          <option value="queen">Polygon Queen</option>
+          <option value="rook">Polygon Rook</option>
+          <option value="knn" selected>k-Nearest Neighbors</option>
+          <option value="distance">Distance Band</option>
+          <option value="kernel">Adaptive Kernel</option>
+        </select>
+      </label>
+      <label>k / Threshold (m)
+        <input id="param-val" type="number" step="any" value="4"/>
+      </label>
+      <label>Transform
+        <select id="transform-sel">
+          <option value="R" selected>R (Row-Standardized)</option>
+          <option value="B">B (Binary)</option>
+          <option value="V">V (Variance-Stabilizing)</option>
+          <option value="S">S (Spectral)</option>
+        </select>
+      </label>
+      <label>Target Column (y)
+        <input id="y-col" type="text" value="crime" placeholder="auto"/>
+      </label>
+      <label>Covariates (x, comma-sep)
+        <input id="x-cols" type="text" value="income,housing" placeholder="optional"/>
+      </label>
+    </div>
+
+    <textarea id="raw-text" aria-label="Spatial CSV or GeoJSON Input"></textarea>
+
+    <div class="btn-row">
+      <button class="primary" id="run-btn" type="button">Run Pure MoonBit Analysis</button>
+      <button id="sample-urban" type="button">Sample: Urban CSV (km)</button>
+      <button id="sample-poly" type="button">Sample: 3x3 Polygon GeoJSON</button>
+      <button id="dl-geojson" type="button" disabled>Download Enriched GeoJSON</button>
+      <button id="dl-gal" type="button" disabled>Download .gal Weights</button>
+    </div>
+  </section>
+
+  <section class="panel" id="results-panel" hidden>
+    <div class="cards" id="kpi-cards"></div>
+    <div id="svg-host"></div>
+  </section>
+
+  <section class="panel">
+    <div class="k" style="margin-bottom:6px">Structured MoonBit Output / Audit Diagnostics</div>
+    <pre id="json-out">Build the JS bundle once (`moon build --target js --release --deny-warn`) and click "Run Pure MoonBit Analysis".</pre>
+  </section>
+</main>
+
+<!-- Zero-dependency browser shim for the pure MoonBit compiled JS bundle -->
+<script>
+  window.exports = {};
+  window.module = { exports: window.exports };
+</script>
+<script src="../../_build/js/release/build/js/js.js"></script>
+<script>
+(function () {
+  const engine = window.exports || {};
+  const statusEl = document.getElementById("engine-status");
+  const rawTextEl = document.getElementById("raw-text");
+  const fileInput = document.getElementById("file-input");
+  const weightsSel = document.getElementById("weights-sel");
+  const paramVal = document.getElementById("param-val");
+  const transformSel = document.getElementById("transform-sel");
+  const yCol = document.getElementById("y-col");
+  const xCols = document.getElementById("x-cols");
+  const runBtn = document.getElementById("run-btn");
+  const dlGeoBtn = document.getElementById("dl-geojson");
+  const dlGalBtn = document.getElementById("dl-gal");
+  const resultsPanel = document.getElementById("results-panel");
+  const kpiCards = document.getElementById("kpi-cards");
+  const svgHost = document.getElementById("svg-host");
+  const jsonOut = document.getElementById("json-out");
+
+  let rawFileBytes = null;
+  let lastEnrichedGeoJson = null;
+  let lastGalText = null;
+
+  const SAMPLE_URBAN = [
+    "# DATASET: urban_demo_16",
+    "# COORD_UNIT: km",
+    "id,x,y,crime,income,housing",
+    "Z01,0.5,0.5,48.0,12.0,22.0",
+    "Z02,1.5,0.5,45.0,14.5,26.0",
+    "Z03,2.5,0.5,39.0,18.0,30.0",
+    "Z04,3.5,0.5,31.0,22.0,38.0",
+    "Z05,0.5,1.5,46.0,13.5,25.0",
+    "Z06,1.5,1.5,43.0,15.0,28.0",
+    "Z07,2.5,1.5,35.0,20.5,35.0",
+    "Z08,3.5,1.5,27.0,25.0,42.0",
+    "Z09,0.5,2.5,38.0,17.0,31.0",
+    "Z10,1.5,2.5,34.0,19.5,36.0",
+    "Z11,2.5,2.5,25.0,24.0,41.0",
+    "Z12,3.5,2.5,19.0,29.0,49.0",
+    "Z13,0.5,3.5,30.0,21.0,37.0",
+    "Z14,1.5,3.5,24.0,25.5,43.0",
+    "Z15,2.5,3.5,18.0,30.0,48.0",
+    "Z16,3.5,3.5,14.0,34.0,56.0"
+  ].join("\n");
+
+  function makeSamplePolyGeoJson() {
+    const feats = [];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        const density = Number((90 - (r + c) * 18).toFixed(1));
+        const income = Number((15 + (r + c) * 6.5).toFixed(1));
+        feats.push({
+          type: "Feature",
+          id: "P" + (r * 3 + c + 1),
+          properties: { density, income },
+          geometry: {
+            type: "Polygon",
+            coordinates: [[[c, r], [c + 1, r], [c + 1, r + 1], [c, r + 1], [c, r]]]
+          }
+        });
+      }
+    }
+    return JSON.stringify({ type: "FeatureCollection", coord_unit: "km", features: feats }, null, 2);
+  }
+
+  const ready = typeof engine.cli_render_svg === "function" && typeof engine.cli_audit === "function";
+  if (ready) {
+    statusEl.innerHTML = '<span class="ok">Engine Ready (Pure MoonBit JS Bundle Loaded)</span>';
+  } else {
+    statusEl.innerHTML = '<span class="err">Bundle missing &mdash; run `moon build --target js --release --deny-warn`</span>';
+  }
+
+  rawTextEl.value = SAMPLE_URBAN;
+
+  document.getElementById("sample-urban").addEventListener("click", () => {
+    rawFileBytes = null;
+    rawTextEl.value = SAMPLE_URBAN;
+    weightsSel.value = "knn";
+    paramVal.value = "4";
+    yCol.value = "crime";
+    xCols.value = "income,housing";
+  });
+
+  document.getElementById("sample-poly").addEventListener("click", () => {
+    rawFileBytes = null;
+    rawTextEl.value = makeSamplePolyGeoJson();
+    weightsSel.value = "queen";
+    paramVal.value = "4";
+    yCol.value = "density";
+    xCols.value = "income";
+  });
+
+  rawTextEl.addEventListener("input", () => { rawFileBytes = null; });
+
+  fileInput.addEventListener("change", async (ev) => {
+    const f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    const ab = await f.arrayBuffer();
+    rawFileBytes = new Uint8Array(ab);
+    try {
+      rawTextEl.value = new TextDecoder("utf-8").decode(rawFileBytes.slice(0, 65536));
+    } catch (_) {
+      rawTextEl.value = `[Binary/UTF-16 file loaded: ${f.name}, ${rawFileBytes.length} bytes]`;
+    }
+  });
+
+  function downloadText(filename, text, mime) {
+    const blob = new Blob([text], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  dlGeoBtn.addEventListener("click", () => {
+    if (lastEnrichedGeoJson) downloadText("moonbit-pysal-enriched.geojson", lastEnrichedGeoJson, "application/geo+json");
+  });
+  dlGalBtn.addEventListener("click", () => {
+    if (lastGalText) downloadText("moonbit-pysal-weights.gal", lastGalText, "text/plain");
+  });
+
+  runBtn.addEventListener("click", () => {
+    if (!ready) return;
+    const bytes = rawFileBytes || new TextEncoder().encode(rawTextEl.value);
+    const wtype = weightsSel.value;
+    const opts = {
+      weights: wtype,
+      transform: transformSel.value,
+      permutations: 199,
+      seed: 42
+    };
+    const pnum = Number(paramVal.value);
+    if (wtype === "distance") opts.threshold = pnum;
+    else opts.k = Math.max(1, Math.trunc(pnum));
+    if (yCol.value.trim()) opts.y = yCol.value.trim();
+    const xs = xCols.value.split(",").map(s => s.trim()).filter(Boolean);
+    if (xs.length > 0) opts.x = xs;
+
+    const optsJson = JSON.stringify(opts);
+    const t0 = performance.now();
+    const moranEnv = JSON.parse(engine.cli_moran(bytes, optsJson));
+    if (!moranEnv.ok) {
+      resultsPanel.hidden = true;
+      jsonOut.textContent = JSON.stringify(moranEnv, null, 2);
+      return;
+    }
+    const lisaEnv = JSON.parse(engine.cli_lisa(bytes, optsJson));
+    const hotEnv = JSON.parse(engine.cli_hotspot(bytes, optsJson));
+    const svgEnv = JSON.parse(engine.cli_render_svg(bytes, optsJson));
+    const auditEnv = JSON.parse(engine.cli_audit(bytes, JSON.stringify({ ...opts, with_gwr: xs.length > 0 })));
+    const geoEnv = JSON.parse(engine.cli_export_geojson(bytes, optsJson));
+    const galEnv = JSON.parse(engine.cli_weights(bytes, JSON.stringify({ ...opts, export_format: "gal" })));
+    const sarEnv = xs.length > 0 ? JSON.parse(engine.cli_sar(bytes, optsJson)) : null;
+    const elapsedMs = (performance.now() - t0).toFixed(1);
+
+    lastEnrichedGeoJson = geoEnv.ok ? geoEnv.artifact : null;
+    lastGalText = galEnv.ok ? galEnv.artifact : null;
+    dlGeoBtn.disabled = !lastEnrichedGeoJson;
+    dlGalBtn.disabled = !lastGalText;
+
+    const m = moranEnv.result;
+    const l = lisaEnv.result;
+    const hs = hotEnv.ok ? hotEnv.result.local_g : null;
+    const certOk = auditEnv.ok && auditEnv.result && auditEnv.result.certified;
+    kpiCards.innerHTML = [
+      `<div class="card"><div class="k">Global Moran's I</div><div class="v">${m.I.toFixed(4)}</div><div class="k">z=${m.z_norm.toFixed(2)}, p_sim=${m.p_sim.toFixed(4)}</div></div>`,
+      `<div class="card"><div class="k">LISA Clusters</div><div class="v">HH:${l.hh_count} LL:${l.ll_count}</div><div class="k">HL:${l.hl_count} LH:${l.lh_count} NS:${l.ns_count}</div></div>`,
+      hs ? `<div class="card"><div class="k">Getis-Ord Gi*</div><div class="v">${hs.hotspot_count} Hot / ${hs.coldspot_count} Cold</div><div class="k">alpha=0.05</div></div>` : "",
+      sarEnv && sarEnv.ok ? `<div class="card"><div class="k">SAR ML (Exact Score)</div><div class="v">rho=${sarEnv.result.sar.rho.toFixed(4)}</div><div class="k">AIC=${sarEnv.result.sar.aic.toFixed(2)}</div></div>` : "",
+      `<div class="card"><div class="k">Independent Audit</div><div class="v ${certOk ? "ok" : "err"}">${certOk ? "CERTIFIED" : "FAILED"}</div><div class="k">Runtime: ${elapsedMs} ms</div></div>`
+    ].join("");
+    svgHost.innerHTML = svgEnv.ok ? svgEnv.artifact : "";
+    resultsPanel.hidden = false;
+    jsonOut.textContent = JSON.stringify({
+      elapsed_ms: Number(elapsedMs),
+      moran: m,
+      audit_certified: certOk,
+      sar_rho: sarEnv && sarEnv.ok ? sarEnv.result.sar.rho : null,
+      enriched_geojson_bytes: lastEnrichedGeoJson ? lastEnrichedGeoJson.length : 0
+    }, null, 2);
+  });
+})();
+</script>
+</body>
+</html>

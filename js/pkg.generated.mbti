@@ -6,6 +6,8 @@ pub fn cli_audit(Bytes, String) -> String
 
 pub fn cli_diff(Bytes, Bytes, String) -> String
 
+pub fn cli_export_geojson(Bytes, String) -> String
+
 pub fn cli_geary(Bytes, String) -> String
 
 pub fn cli_gwr(Bytes, String) -> String
@@ -16,6 +18,8 @@ pub fn cli_lisa(Bytes, String) -> String
 
 pub fn cli_moran(Bytes, String) -> String
 
+pub fn cli_moran_bv(Bytes, String) -> String
+
 pub fn cli_render_html(Bytes, String) -> String
 
 pub fn cli_render_svg(Bytes, String) -> String
@@ -23,6 +27,8 @@ pub fn cli_render_svg(Bytes, String) -> String
 pub fn cli_ripley(Bytes, String) -> String
 
 pub fn cli_sar(Bytes, String) -> String
+
+pub fn cli_sdm(Bytes, String) -> String
 
 pub fn cli_sem(Bytes, String) -> String
 

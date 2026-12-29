@@ -30,7 +30,7 @@ pub fn render_spatial_html(
   buf.write_string("</head>\n<body>\n<main>\n")
   buf.write_string("<h1>" + xml_escape(title) + "</h1>\n")
   buf.write_string(
-    "<p>Generated offline by <strong>moonbit-pysal</strong> (<code>Hibiki2025/pysal@0.2.0</code>) | Observations: " +
+    "<p>Generated offline by <strong>moonbit-pysal</strong> (<code>Hibiki2025/pysal@0.2.1</code>) | Observations: " +
     dataset.len().to_string() +
     " | Input unit: <code>" +
     dataset.unit.code() +
