@@ -18,8 +18,8 @@ All measurements below were collected directly on **`moonc v1.0.0-rc3+59b6157b9 
 | Standalone Public Consumer | `python tools/ci-public-consumer.py` | **PASS** (`examples/public_consumer/` exercises full Proposal Scenario 3 APIs incl. `SpatialWeights`, `.gal`, `higher_order`, `moran_bivariate`, `sar_ml`, `sem_ml`, `sdm_ml`, `gwr_select_bandwidth`, `export_enriched_geojson`, `audit_esda`/`spreg`/`gwr` bit-identically on `js`, `wasm-gc`, `native`) |
 | Package Archive & Mutants | `python tools/ci-package.py` | **PASS** (real ZIP clean with all 11 required docs/manifests + **9/9** adversarial ZIP mutants rejected) |
 | Independent NumPy/SciPy Oracle | `python verification/verify_oracle.py` | **PASS** (**67/67** checks passed; max ML drift `5.684e-14`; 3-backend drift `0.000e+00`) |
-| Live Upstream PySAL Authority Oracle | `python verification/verify_pysal.py --require-pysal` | **PASS** (**23/23** live checks vs official `libpysal 4.15.1` + `esda 2.10.0` + `spreg 1.9.2` on Ubuntu CI `Run 52559598736`) |
-| Live Publication & External Install | `mooncakes.io` + fresh `moon add Hibiki2025/pysal@0.2.0` | **PASS** (`Hibiki2025/pysal@0.2.0` HTTP 200 at `https://mooncakes.io/docs/Hibiki2025/pysal`, downloaded and executed cleanly in a fresh external project) |
+| Live Upstream PySAL Authority Oracle | `python verification/verify_pysal.py --require-pysal` | **PASS** (**23/23** live checks vs official `libpysal 4.15.1` + `esda 2.10.0` + `spreg 1.9.2` on Ubuntu CI `Run 52561578943`) |
+| Live Publication & External Install | `mooncakes.io` + fresh `moon add Hibiki2025/pysal@0.2.1` | **PASS** (`Hibiki2025/pysal@0.2.1` HTTP 200 at `https://mooncakes.io/docs/Hibiki2025/pysal`, downloaded and executed cleanly in a fresh external project) |
 
 ---
 
@@ -102,7 +102,7 @@ To rule out any self-consistent audit illusion, `pysal_test.mbt` executes 12 ded
 
 ## 6. Out-of-Spec Non-Goals (Explicit Scope Boundary)
 
-To maintain a clean, zero-FFI pure MoonBit core with unambiguous compatibility guarantees, the following external GIS/econometrics extensions are explicitly outside `v0.2.0` scope:
+To maintain a clean, zero-FFI pure MoonBit core with unambiguous compatibility guarantees, the following external GIS/econometrics extensions are explicitly outside `v0.2.1` scope:
 
 - Binary GIS container codecs (ESRI Shapefile `.shp/.dbf`, GeoPackage SQLite `.gpkg`, Parquet/GeoParquet);
 - Geodetic CRS/datum reprojection engines (PROJ/GDAL ellipsoid transforms — inputs are assumed projected Cartesian coordinates in `m`, `km`, or `ft`);
