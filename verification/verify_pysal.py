@@ -132,12 +132,16 @@ def main() -> int:
     def sc(v: object) -> float:
         return float(np.asarray(v, dtype=float).ravel()[0])
 
+    # Note: Anselin (1995) / GeoDa / moonbit-pysal uses m2 = sum(z^2) / n so mean(I_i) == I_global;
+    # PySAL esda.Moran_Local scales Is by (n - 1) / n (using m2 = sum(z^2) / (n - 1)).
+    lisa_esda_rescaled = np.asarray(ml.Is, dtype=float) * (len(y) / (len(y) - 1.0))
+
     diffs = {
         "Moran.I": (abs(mb["moran"]["I"] - sc(mi.I)), 1e-12),
         "Moran.VI_norm": (abs(mb["moran"]["VI_norm"] - sc(mi.VI_norm)), 1e-12),
         "Moran.VI_rand": (abs(mb["moran"]["VI_rand"] - sc(mi.VI_rand)), 1e-12),
         "Moran_BV.I": (abs(mb["moran_bivariate"]["I"] - sc(mbv.I)), 1e-12),
-        "Moran_Local.Is_max": (float(np.max(np.abs(np.array(mb["lisa"]["local_i"]) - np.asarray(ml.Is, dtype=float)))), 1e-12),
+        "Moran_Local.Is_max": (float(np.max(np.abs(np.array(mb["lisa"]["local_i"]) - lisa_esda_rescaled))), 1e-12),
         "Geary.C": (abs(mb["geary"]["C"] - sc(gc.C)), 1e-12),
         "Geary.VC_norm": (abs(mb["geary"]["VC_norm"] - sc(gc.VC_norm)), 1e-12),
         "Geary.VC_rand": (abs(mb["geary"]["VC_rand"] - sc(gc.VC_rand)), 1e-12),
@@ -157,9 +161,14 @@ def main() -> int:
         "SDM.rho": (abs(mb["sdm"]["rho"] - sc(sdm.rho)), 1e-5),
         "SDM.logll": (abs(mb["sdm"]["log_lik"] - sc(sdm.logll)), 1e-9),
     }
+    failures: list[str] = []
     for k, (err, tol) in diffs.items():
-        assert err <= tol, f"PySAL mismatch on {k}: err={err:.3e} > tol={tol:.1e}"
-        print(f"[PASS] PySAL {k:19s} | abs_err = {err:.3e} (tol = {tol:.1e})")
+        status = "PASS" if err <= tol else "FAIL"
+        print(f"[{status}] PySAL {k:19s} | abs_err = {err:.3e} (tol = {tol:.1e})")
+        if err > tol:
+            failures.append(f"{k}: err={err:.3e} > tol={tol:.1e}")
+    if failures:
+        raise AssertionError("PySAL differential failures: " + "; ".join(failures))
 
     print(f"\nAll {len(diffs)} live upstream PySAL (libpysal + esda + spreg) differential checks PASSED.")
     return 0
