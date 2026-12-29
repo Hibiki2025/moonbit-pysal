@@ -42,7 +42,7 @@ def main() -> int:
             if ln.startswith("PUBLIC_CONSUMER_OK "):
                 line = ln.strip()
                 break
-        if not line or "esda_cert=true" not in line or "spreg_cert=true" not in line:
+        if not line or "esda_cert=true" not in line or "spreg_cert=true" not in line or "gwr_cert=true" not in line:
             print(f"[FAIL] unexpected public_consumer output ({target}): {cp_run.stdout}", file=sys.stderr)
             return 1
         outputs[target] = line

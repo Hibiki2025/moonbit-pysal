@@ -2155,3 +2155,54 @@ test "P0-5 negative controls 11 & 12: audit_gwr certifies valid fit and rejects 
   let bad_gwr2 : @pysal.GwrResult = { ..gwr, aicc: gwr.aicc + 1.0e-3, }
   assert_false(@pysal.audit_gwr(y, [x1], pts, bad_gwr2).certified)
 }
+
+///|
+test "render_spatial_svg: renders every ring of MultiPolygon features" {
+  let gj =
+    #|{"type":"FeatureCollection","coord_unit":"m","features":[
+    #|  {"type":"Feature","id":"A","properties":{"v":10.0},"geometry":{"type":"MultiPolygon","coordinates":[
+    #|    [[[0,0],[1,0],[1,1],[0,1],[0,0]]],
+    #|    [[[3,0],[4,0],[4,1],[3,1],[3,0]]]
+    #|  ]}},
+    #|  {"type":"Feature","id":"B","properties":{"v":20.0},"geometry":{"type":"Polygon","coordinates":[[[1,0],[2,0],[2,1],[1,1],[1,0]]]}},
+    #|  {"type":"Feature","id":"C","properties":{"v":30.0},"geometry":{"type":"Polygon","coordinates":[[[2,0],[3,0],[3,1],[2,1],[2,0]]]}},
+    #|  {"type":"Feature","id":"D","properties":{"v":40.0},"geometry":{"type":"Polygon","coordinates":[[[0,1],[1,1],[1,2],[0,2],[0,1]]]}}
+    #|]}
+  let ds = match @pysal.parse_geojson(gj) {
+    Ok(d) => d
+    Err(e) => fail(e.message())
+  }
+  let y = match ds.column("v") {
+    Ok(v) => v
+    Err(e) => fail(e.message())
+  }
+  let w = match @pysal.queen_contiguity(ds.polygons) {
+    Ok(w) => w.transform_row_standardize()
+    Err(e) => fail(e.message())
+  }
+  let moran = match @pysal.moran_global(y, w, permutations=49, seed=1UL) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let lisa = match @pysal.moran_local(y, w, permutations=49, seed=1UL) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let svg = @pysal.render_spatial_svg("MultiPolygon Test", ds, moran, lisa)
+  // 4 features with 5 total rings -> must emit 5 <polygon elements
+  let mut count = 0
+  let needle = "<polygon "
+  for i = 0; i <= svg.length() - needle.length(); i = i + 1 {
+    let mut matched = true
+    for j = 0; j < needle.length(); j = j + 1 {
+      if svg[i + j] != needle[j] {
+        matched = false
+        break
+      }
+    }
+    if matched {
+      count = count + 1
+    }
+  }
+  assert_eq(count, 5)
+}

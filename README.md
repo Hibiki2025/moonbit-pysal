@@ -63,12 +63,12 @@ moonbit-pysal/
 ├── parser.mbt                                 # Fail-closed CSV & GeoJSON FeatureCollection parser with unit canonicalization
 ├── audit.mbt                                  # Independent audit_esda, audit_spreg & audit_gwr certificates
 ├── svg.mbt / report.mbt                       # Offline SVG renderer, HTML5 dashboard, JSON serializers
-├── pysal_test.mbt                             # 79 unit, integration, invariance & 12 P0-5 tamper-detection tests
+├── pysal_test.mbt                             # 80 unit, integration, invariance & 12 P0-5 tamper-detection tests
 ├── README.mbt.md                              # 8 executable `mbt check` API doc-tests
-├── js/                                        # MoonBit foreign_library CJS exports (`#export_name`)
+├── js/                                        # MoonBit foreign_library JS/CJS exports (16 `#export_name` entry points)
 ├── cmd/                                       # 4 runnable 3-backend executables (main, audit_suite, render_svg, render_html)
-├── examples/                                  # 7 original spatial fixtures + standalone `public_consumer/`
-├── tools/                                     # Zero-dep `pysal.cjs` CLI, 42 CLI contract tests, 9-mutant package gate, Release benchmark
+├── examples/                                  # 7 original spatial fixtures, offline `web_demo/index.html`, & standalone `public_consumer/`
+├── tools/                                     # Zero-dep `pysal.cjs` CLI (16 subcommands), 50 CLI/browser contract tests, 9-mutant package gate, Release benchmark
 ├── verification/                              # Offline Python NumPy/SciPy oracle (67 checks) & LIVE upstream PySAL verifier (23 checks)
 └── .github/workflows/ci.yml                   # Complete 11-step CI workflow
 ```
@@ -88,7 +88,7 @@ python3 tools/check-moonc-version.py
 moon fmt --check
 moon check --target all --deny-warn
 
-# 2. Run all 87 MoonBit tests (79 unit/P0-5 + 8 README.mbt.md doc-tests) across all 3 backends
+# 2. Run all 88 MoonBit tests (80 unit/P0-5 + 8 README.mbt.md doc-tests) across all 3 backends
 moon test --target js --deny-warn
 moon test --target wasm-gc --deny-warn
 moon test --target native --deny-warn
@@ -98,9 +98,10 @@ moon build --target js --release --deny-warn
 moon build --target wasm-gc --release --deny-warn
 moon build --target native --release --deny-warn
 
-# 4. Run showcase, SVG/HTML renderers, and independent verification gates
+# 4. Run showcase, SVG/HTML renderers, offline browser workbench, and independent verification gates
 moon run cmd/main --target wasm-gc
-python3 tools/ci-consumers.py          # 42 CLI subprocess contract tests
+# Open examples/web_demo/index.html directly in any browser (zero CDN, zero server)
+python3 tools/ci-consumers.py          # 50 CLI & browser-demo contract tests
 python3 tools/ci-public-consumer.py    # Standalone external consumer (js/wasm-gc/native)
 python3 tools/ci-package.py            # Real moon package ZIP + 9/9 adversarial mutants
 python3 verification/verify_oracle.py  # 67-check NumPy/SciPy oracle + 3-backend parity
@@ -176,23 +177,26 @@ assert_true(spreg_cert.certified)
 
 `tools/pysal.cjs` is a zero-dependency Node.js CJS wrapper that delegates **100% of strict UTF-8/UTF-16 decoding, CSV/GeoJSON parsing, statistical modeling, auditing, diffing, and SVG/HTML generation** to the compiled MoonBit JS bundle (`_build/js/release/build/js/js.js`).
 
-### Supported Subcommands (13)
+### Supported Subcommands (16)
 
 | Subcommand | Description |
 |---|---|
-| `weights` | Build `knn`, `queen`, `rook`, `distance`, or `kernel` weights (`R/B/V/S`) and export diagnostics |
+| `weights` | Build `knn`, `queen`, `rook`, `distance`, or `kernel` weights (`R/B/V/S`) and export diagnostics or `.gal`/`.gwt` (`--export-gal` / `--export-gwt`) |
 | `moran` | Global Moran's $I$ (Normal, Randomization, SplitMix64 permutation) |
+| `moran-bv` | Bivariate Global Moran's $I$ (`x_i` vs spatial lag of `y`) |
 | `lisa` | Local Moran's $I_i$ (LISA) with `HH / LL / HL / LH / NS` cluster classification |
 | `geary` | Global Geary's $C$ spatial autocorrelation |
 | `hotspot` | Getis-Ord General $G$ and Local $G_i$ / $G_i^*$ hotspot & coldspot detection |
 | `ripley` | 2D Ripley's $K(r)$, Besag's $L(r)-r$, nearest-neighbor $G(r)$, and Clark-Evans index $R$ |
-| `sar` | OLS + Anselin LM/RLM/SARMA diagnostics + exact ML SAR + LeSage-Pace spillover impacts |
-| `sem` | OLS + exact ML Spatial Error Model (SEM) |
+| `sar` | OLS + Anselin LM/RLM/SARMA diagnostics + exact score-refined ML SAR + LeSage-Pace spillover impacts |
+| `sem` | OLS + exact score-refined ML Spatial Error Model (SEM) |
+| `sdm` | OLS + exact score-refined ML Spatial Durbin Model (SDM) + LeSage-Pace direct/indirect/total impacts |
 | `gwr` | Geographically Weighted Regression (adaptive/fixed, Gaussian/Bisquare, AICc golden-section) |
-| `audit` | Independent ESDA + SPREG audit certificates + optional `--min-moran` CI gate |
-| `diff` | Compare two datasets (e.g. `km` vs `m` invariance twin) against `--tol` |
-| `render-svg` | Render offline 3-panel SVG (Moran scatterplot + 2D LISA choropleth/bubble map + distribution) |
-| `render-html` | Render offline HTML5 spatial analytics & econometrics dashboard |
+| `audit` | Independent ESDA + SPREG (+ optional `--with-gwr`) audit certificates + `--min-moran` CI gate |
+| `diff` | Compare two datasets (e.g. `km` vs `m` / `ft` invariance twin) against `--tol` |
+| `export-geojson` | Export RFC 7946 `FeatureCollection` enriched with LISA & Getis-Ord $G_i^*$ cluster properties |
+| `render-svg` | Render offline 3-panel SVG (Moran scatterplot + 2D LISA polygon/MultiPolygon choropleth or bubble map) |
+| `render-html` | Render offline HTML5 spatial analytics & econometrics dashboard (OLS/SAR/SEM/GWR + audit badges) |
 
 ### Example Invocations
 

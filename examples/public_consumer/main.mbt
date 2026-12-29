@@ -40,14 +40,45 @@ fn main {
       return
     }
   }
-  let w = match @pysal.knn_weights(ds.points, 4) {
-    Ok(wr) => wr.transform_row_standardize()
+  let w_raw = match @pysal.knn_weights(ds.points, 4) {
+    Ok(wr) => wr
+    Err(e) => {
+      println("FAIL: " + e.message())
+      return
+    }
+  }
+  let w = w_raw.transform_row_standardize()
+  // Verify GAL round-trip and higher-order weights algebra as a downstream consumer
+  let gal_str = match @pysal.to_gal(w_raw, ids=ds.ids) {
+    Ok(s) => s
+    Err(e) => {
+      println("FAIL: " + e.message())
+      return
+    }
+  }
+  let (_, w_gal) = match @pysal.parse_gal(gal_str) {
+    Ok(p) => p
+    Err(e) => {
+      println("FAIL: " + e.message())
+      return
+    }
+  }
+  let _ = match @pysal.weights_higher_order(w_gal, 2) {
+    Ok(w2) => w2
     Err(e) => {
       println("FAIL: " + e.message())
       return
     }
   }
   let moran = match @pysal.moran_global(y, w, permutations=199, seed=42UL) {
+    Ok(r) => r
+    Err(e) => {
+      println("FAIL: " + e.message())
+      return
+    }
+  }
+  let moran_bv = match
+    @pysal.moran_bivariate(x, y, w, permutations=199, seed=42UL) {
     Ok(r) => r
     Err(e) => {
       println("FAIL: " + e.message())
@@ -89,16 +120,56 @@ fn main {
       return
     }
   }
+  let sdm = match @pysal.sdm_ml(y, [x], w, feature_names=["income"]) {
+    Ok(r) => r
+    Err(e) => {
+      println("FAIL: " + e.message())
+      return
+    }
+  }
+  let gwr = match
+    @pysal.gwr_select_bandwidth(
+      y,
+      [x],
+      ds.points,
+      kernel=Bisquare,
+      mode=AdaptiveKnn,
+      feature_names=["income"],
+    ) {
+    Ok(r) => r
+    Err(e) => {
+      println("FAIL: " + e.message())
+      return
+    }
+  }
+  let gj_out = match @pysal.export_enriched_geojson(ds, lisa=Some(lisa)) {
+    Ok(s) => s
+    Err(e) => {
+      println("FAIL: " + e.message())
+      return
+    }
+  }
   let cert_e = @pysal.audit_esda(y, w, moran, lisa)
   let cert_s = @pysal.audit_spreg(y, [x], w, ols, lm, sar, sem)
+  let cert_g = @pysal.audit_gwr(y, [x], ds.points, gwr)
   println(
     "PUBLIC_CONSUMER_OK moran_i=" +
     moran.i_stat.to_string() +
+    " moran_bv=" +
+    moran_bv.i_stat.to_string() +
     " sar_rho=" +
     sar.rho.to_string() +
+    " sdm_rho=" +
+    sdm.rho.to_string() +
+    " gwr_r2=" +
+    gwr.r2.to_string() +
+    " geojson_len=" +
+    gj_out.length().to_string() +
     " esda_cert=" +
     cert_e.certified.to_string() +
     " spreg_cert=" +
-    cert_s.certified.to_string(),
+    cert_s.certified.to_string() +
+    " gwr_cert=" +
+    cert_g.certified.to_string(),
   )
 }

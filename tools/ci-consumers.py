@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI subprocess contract test suite for tools/pysal.cjs (42 contract tests).
+"""CLI subprocess contract test suite for tools/pysal.cjs (50 contract tests).
 
 Verifies all 13 subcommands, deterministic exit codes (0/2/3), 16 MiB fail-closed
 input cap (file & stdin), strict UTF-8 / UTF-8 BOM / UTF-16 LE BOM / UTF-16 BE BOM
@@ -56,7 +56,7 @@ def main() -> int:
     check("help exits 0 with subcommands", p.returncode == 0 and b"render-html" in p.stdout, p.stderr.decode("utf-8", "replace"))
 
     p = run_cli(["--version"])
-    check("version exits 0 with schema version", p.returncode == 0 and b"pysal-cli/1.0" in p.stdout)
+    check("version exits 0 with v0.2.1 and schema version", p.returncode == 0 and b"0.2.1" in p.stdout and b"pysal-cli/1.0" in p.stdout)
 
     # 2. Unknown subcommand -> exit 2
     p = run_cli(["nonexistent-cmd", str(EX / "columbus_49.csv")])
@@ -265,6 +265,69 @@ def main() -> int:
         # 38. diff with explicit invalid --x column fails closed (exit 2, never swallows)
         p_dx = run_cli(["diff", str(EX / "columbus_49.csv"), str(EX / "columbus_49_m.csv"), "--y", "crime", "--x", "no_such_col"])
         check("diff explicit invalid --x fails closed (exit 2)", p_dx.returncode == 2 and b"not found" in p_dx.stderr)
+
+        # 39. moran-bv subcommand (Bivariate Moran's I)
+        p_bv = run_cli(["moran-bv", str(EX / "columbus_49.csv"), "--x", "income", "--y", "crime", "--k", "4", "--permutations", "199"])
+        dbv = json.loads(p_bv.stdout.decode("utf-8"))
+        check("moran-bv negative spatial cross-correlation", p_bv.returncode == 0 and dbv["result"]["moran_bivariate"]["I"] < -0.7)
+
+        # 40. sdm subcommand (Spatial Durbin Model ML)
+        p_sdm = run_cli(["sdm", str(EX / "columbus_49.csv"), "--y", "crime", "--x", "income,housing", "--k", "4"])
+        dsdm = json.loads(p_sdm.stdout.decode("utf-8"))
+        check("sdm ML exact theta & spillover impacts", p_sdm.returncode == 0 and len(dsdm["result"]["sdm"]["theta"]) == 2 and len(dsdm["result"]["sdm"]["impacts"]) == 2)
+
+        # 41. export-geojson subcommand (enriched RFC 7946 FeatureCollection)
+        p_egj = run_cli(["export-geojson", str(EX / "grid_polygons.geojson"), "--weights", "queen", "--y", "density", "--permutations", "99"])
+        degj = json.loads(p_egj.stdout.decode("utf-8"))
+        check("export-geojson attaches lisa_cluster & g_cluster", p_egj.returncode == 0 and degj["type"] == "FeatureCollection" and "lisa_cluster" in degj["features"][0]["properties"])
+
+        # 42. weights --export-gal & --export-gwt
+        p_gal = run_cli(["weights", str(EX / "grid_polygons.geojson"), "--weights", "rook", "--export-gal"])
+        p_gwt = run_cli(["weights", str(EX / "columbus_49.csv"), "--weights", "knn", "--k", "4", "--transform", "R", "--export-gwt"])
+        check("weights --export-gal and --export-gwt produce valid PySAL headers", p_gal.returncode == 0 and p_gal.stdout.startswith(b"0 16 ") and p_gwt.returncode == 0 and p_gwt.stdout.startswith(b"0 49 "))
+
+        # 43. audit --with-gwr certifies ESDA + SPREG + GWR together
+        p_ag = run_cli(["audit", str(EX / "columbus_49.csv"), "--y", "crime", "--x", "income,housing", "--k", "4", "--permutations", "99", "--with-gwr"])
+        dag = json.loads(p_ag.stdout.decode("utf-8"))
+        check("audit --with-gwr certifies ESDA + SPREG + GWR", p_ag.returncode == 0 and dag["result"]["certified"] is True and dag["result"]["gwr"]["certified"] is True)
+
+        # 44. render-html includes GWR table row when covariates present
+        check("render-html includes GWR row in dashboard", b"<td>GWR (" in html_out.read_bytes())
+
+        # 45. diff km vs ft (feet) 3-unit invariance twin -> exit 0, drift < 1e-12
+        ft_csv = tdir / "columbus_49_ft.csv"
+        ft_lines = []
+        for ln in (EX / "columbus_49.csv").read_text(encoding="utf-8").splitlines():
+            if ln.startswith("# COORD_UNIT:"):
+                ft_lines.append("# COORD_UNIT: ft")
+            elif ln.startswith("#") or ln.startswith("id,") or not ln.strip():
+                ft_lines.append(ln)
+            else:
+                parts = ln.split(",")
+                parts[1] = f"{float(parts[1]) * 1000.0 / 0.3048:.12f}"
+                parts[2] = f"{float(parts[2]) * 1000.0 / 0.3048:.12f}"
+                ft_lines.append(",".join(parts))
+        ft_csv.write_text("\n".join(ft_lines) + "\n", encoding="utf-8")
+        p_ft = run_cli(["diff", str(EX / "columbus_49.csv"), str(ft_csv), "--y", "crime", "--x", "income,housing", "--k", "4", "--tol", "1e-12"])
+        dft = json.loads(p_ft.stdout.decode("utf-8"))
+        check("diff km vs ft (feet) twin exits 0 with < 1e-12 drift", p_ft.returncode == 0 and dft["result"]["unit_b"] == "ft" and dft["result"]["max_drift"] <= 1e-12)
+
+        # 46. Offline browser demo (examples/web_demo/index.html) zero-CDN & browser-shim VM smoke test
+        web_demo = EX / "web_demo" / "index.html"
+        web_txt = web_demo.read_text(encoding="utf-8") if web_demo.is_file() else ""
+        bundle_js = REPO / "_build" / "js" / "release" / "build" / "js" / "js.js"
+        vm_code = (
+            "const fs = require('fs'), vm = require('vm');"
+            "const sandbox = { exports: {}, console, Math, Number, String, Array, Object, Uint8Array, Int32Array, Float64Array, BigInt, DataView, ArrayBuffer, Error, TypeError, RangeError, JSON, isNaN, isFinite, parseInt, parseFloat };"
+            "sandbox.module = { exports: sandbox.exports };"
+            "vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), sandbox);"
+            "const csv = fs.readFileSync(process.argv[2]);"
+            "const r = JSON.parse(sandbox.exports.cli_render_svg(new Uint8Array(csv), JSON.stringify({weights:'knn',k:4,y:'crime',permutations:49})));"
+            "if (!r.ok || !r.artifact.startsWith('<svg ')) process.exit(1);"
+            "console.log('BROWSER_VM_OK');"
+        )
+        p_vm = subprocess.run(["node", "-e", vm_code, str(bundle_js), str(EX / "columbus_49.csv")], cwd=str(REPO), capture_output=True, text=True, timeout=30)
+        check("web_demo offline zero-CDN HTML & browser-shim VM execution", web_demo.is_file() and "http://" not in web_txt and "https://" not in web_txt and p_vm.returncode == 0 and "BROWSER_VM_OK" in p_vm.stdout)
 
     print(f"\nAll {passed}/{total} CLI contract tests PASSED.")
     return 0
