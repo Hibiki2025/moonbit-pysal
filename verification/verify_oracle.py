@@ -265,9 +265,18 @@ def oracle_spreg(y: np.ndarray, X_raw: np.ndarray, W: np.ndarray) -> dict[str, A
             return 1e30
         return -(-0.5 * n * (math.log(2 * math.pi) + 1.0 + math.log(s2)) + ld)
 
-    opt_sar = optimize.minimize_scalar(neg_ll_sar, bounds=(lo + 1e-4, hi - 1e-4), method="bounded", options={"xatol": 1e-13})
-    rho_hat = float(opt_sar.x)
-    ll_sar = float(-opt_sar.fun)
+    opt_sar = optimize.minimize_scalar(neg_ll_sar, bounds=(lo + 1e-4, hi - 1e-4), method="bounded", options={"xatol": 1e-12})
+    # Refine to exact machine-precision MLE via analytical score equation d(ll)/d(rho) = 0
+    # so the oracle is invariant to platform BLAS ULP jitter in derivative-free minimize_scalar.
+    def score_sar(rho: float) -> float:
+        er = e0 - rho * eL
+        d1 = n * float(eL @ er) / float(er @ er)
+        tr_b = float(np.trace(W @ np.linalg.inv(np.eye(n) - rho * W)))
+        return d1 - tr_b
+
+    r0 = float(opt_sar.x)
+    rho_hat = float(optimize.brentq(score_sar, max(lo + 1e-4, r0 - 1e-3), min(hi - 1e-4, r0 + 1e-3), xtol=1e-15, rtol=1e-15))
+    ll_sar = float(-neg_ll_sar(rho_hat))
     beta_sar = b0 - rho_hat * bL
     res_sar = e0 - rho_hat * eL
     sigma2_sar = float(res_sar @ res_sar) / n
@@ -314,9 +323,21 @@ def oracle_spreg(y: np.ndarray, X_raw: np.ndarray, W: np.ndarray) -> dict[str, A
             return 1e30
         return -(-0.5 * n * (math.log(2 * math.pi) + 1.0 + math.log(s2)) + ld)
 
-    opt_sem = optimize.minimize_scalar(neg_ll_sem, bounds=(lo + 1e-4, hi - 1e-4), method="bounded", options={"xatol": 1e-13})
-    lam_hat = float(opt_sem.x)
-    ll_sem = float(-opt_sem.fun)
+    opt_sem = optimize.minimize_scalar(neg_ll_sem, bounds=(lo + 1e-4, hi - 1e-4), method="bounded", options={"xatol": 1e-12})
+
+    def score_sem(lam: float) -> float:
+        ys_l = y - lam * Wy
+        Xs_l = X - lam * WX
+        bs_l, _, _, _ = np.linalg.lstsq(Xs_l, ys_l, rcond=None)
+        u_l = y - X @ bs_l
+        es_l = ys_l - Xs_l @ bs_l
+        d1 = n * float(es_l @ (W @ u_l)) / float(es_l @ es_l)
+        tr_b = float(np.trace(W @ np.linalg.inv(np.eye(n) - lam * W)))
+        return d1 - tr_b
+
+    l0 = float(opt_sem.x)
+    lam_hat = float(optimize.brentq(score_sem, max(lo + 1e-4, l0 - 1e-3), min(hi - 1e-4, l0 + 1e-3), xtol=1e-15, rtol=1e-15))
+    ll_sem = float(-neg_ll_sem(lam_hat))
     ys = y - lam_hat * Wy
     Xs = X - lam_hat * WX
     beta_sem, _, _, _ = np.linalg.lstsq(Xs, ys, rcond=None)

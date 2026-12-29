@@ -67,8 +67,10 @@ jobs:
       - name: 10. Runnable examples and offline SVG/HTML artifact sanity
         run: |
           moon run cmd/main --target wasm-gc
-          moon run cmd/render_svg --target wasm-gc | head -c 128 | grep -q '<svg '
-          moon run cmd/render_html --target wasm-gc | head -c 128 | grep -q '<!DOCTYPE html>'
+          svg_out="$(moon run cmd/render_svg --target wasm-gc)"
+          [[ "$svg_out" == "<svg "* ]]
+          html_out="$(moon run cmd/render_html --target wasm-gc)"
+          [[ "$html_out" == "<!DOCTYPE html>"* ]]
 
       - name: 11. Independent NumPy/SciPy oracle, optional PySAL verifier & Release benchmark
         run: |
