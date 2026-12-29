@@ -101,12 +101,15 @@ def main() -> int:
     assert gp["union_nnz"] == w_un.nonzero
     assert gp["inter_nnz"] == w_in.nonzero
 
-    # Verify GAL round-trip via libpysal.io.open
+    # Verify GAL round-trip via libpysal.io.open (GalIO uses explicit close())
     with tempfile.TemporaryDirectory() as td:
         gal_path = Path(td) / "rook4x4.gal"
-        with libpysal.io.open(str(gal_path), "w") as fh:
-            fh.write(w_rook)
-        w_read = libpysal.io.open(str(gal_path), "r").read()
+        fh_w = libpysal.io.open(str(gal_path), "w")
+        fh_w.write(w_rook)
+        fh_w.close()
+        fh_r = libpysal.io.open(str(gal_path), "r")
+        w_read = fh_r.read()
+        fh_r.close()
         assert w_read.nonzero == gp["rook_diag"]["nnz"]
 
     # 2. esda: Moran, Moran_BV, Moran_Local, Geary, G, G_Local, Join_Counts
