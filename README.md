@@ -1,0 +1,265 @@
+# moonbit-pysal (`moonport/pysal`)
+
+Clean-room, pure MoonBit implementation of the core **PySAL** (`libpysal`, `esda`, `spreg`, `pointpats`, `mgwr`) spatial statistics and spatial econometrics stack — running with **zero third-party runtime dependencies** and **bit-identical numerical parity (`0.000e+00` drift)** across `js`, `wasm-gc`, and `native`.
+
+> **Publication Status Notice**: This repository currently uses the pre-release namespace `moonport/pysal@0.1.0` and is verified locally via standalone workspace consumption (`examples/public_consumer/`). Do not run `moon add moonport/pysal` until bound and published to `mooncakes.io`.
+
+---
+
+## Key Capabilities
+
+### 1. Spatial Weights Engine (`weights.mbt`)
+- **Sparse CSR `SpatialWeights`** (abstract invariant-enforced type with sorted rows, symmetry & island diagnostics, exact sparse spatial lag $W y$, and Cliff-Ord weight invariants $S_0, S_1, S_2$).
+- **Builders**:
+  - **Polygon `Queen` & `Rook` contiguity** directly from GeoJSON polygon linear rings (vertex/boundary sharing for Queen; exact positive-length collinear edge overlap for Rook, including T-junctions);
+  - **Grid `Queen` & `Rook` contiguity** (`grid_queen_weights`, `grid_rook_weights`);
+  - **$k$-Nearest Neighbors** (`knn_weights`) with deterministic ascending-index tie-breaking;
+  - **Distance-Band** (`distance_band_weights`) supporting binary and inverse-distance power $d^{-\alpha}$;
+  - **Adaptive Gaussian & Bisquare Kernel** weights (`adaptive_kernel_weights`).
+- **Standardization Transforms**: Binary (`"B"`), Row-Standardized (`"R"`), Tiefelsdorf Variance-Stabilizing (`"V"`, preserving $S_0 = n$), and Spectral-Radius normalization (`"S"`).
+
+### 2. Exploratory Spatial Data Analysis (`esda.mbt`)
+- **Global Moran's $I$** (`moran_global`): Exact $I$, expectation $E[I] = -1/(n-1)$, exact Normal (`VI_norm`) and Randomization (`VI_rand`) analytical variances, $z$-scores, exact `erfc` two-sided $p$-values, and deterministic SplitMix64 Monte Carlo permutation pseudo-$p$.
+- **Local Moran's $I_i$ / LISA** (`moran_local`): Per-region $I_i$, conditional permutation pseudo-$p_i$, `HH / LL / HL / LH / NS` significant cluster classification, and exact algebraic identity $\frac{1}{S_0}\sum_i I_i = I_{\text{global}}$ (i.e. $\text{mean}(I_i) = I_{\text{global}}$ under island-free row-standardized weights).
+- **Global Geary's $C$** (`geary_global`): Exact $C$, Normal & Randomization variances, $z$-scores, and permutation $p$.
+- **Getis-Ord General $G$ & Local $G_i / G_i^*$** (`getis_ord_general_g`, `getis_ord_local`): Analytical variance for General $G$ and Ord-Getis local hotspot/coldspot $z$-scores & $p$-values (invariant between `"B"` and `"R"` uniform weights for $G_i^*$).
+- **Binary Join Counts** (`join_counts`): Exact `BB / WW / BW` counts ($BB + WW + BW = S_0 / 2$), non-free sampling analytical expectation/variance, and SplitMix64 permutation inference.
+
+### 3. 2D Point Pattern Statistics (`point_pattern.mbt`)
+- **Ripley's $K(r)$ & Besag's $L(r) - r$** (`ripley_k_l`): Supports `NoneCorrection`, reduced-sample `Border`, and exact analytical circle-rectangle `Isotropic` edge correction, plus SplitMix64 CSR Monte Carlo envelopes.
+- **Nearest-Neighbor $G(r)$ & Clark-Evans Aggregation Index $R$** (`g_function`, `clark_evans`): Observed vs CSR cumulative nearest-neighbor distributions and exact aggregation $z$-test ($R < 1$ clustered, $R \approx 1$ CSR, $R > 1$ dispersed).
+- **2D Gaussian Kernel Density Estimation** (`kde_2d`): Automatic **Scott's rule**, IQR-robust **Silverman's rule**, or manual `(bw_x, bw_y)` bandwidths on regular grids with trapezoidal integral check.
+
+### 4. Spatial Econometric Regression (`spreg.mbt`)
+- **OLS + Spatial Specification Diagnostics** (`ols_fit`, `ols_spatial_diagnostics`): Numerically stable Householder QR OLS, Cliff-Ord Moran's $I$ of OLS residuals (`Moran_Res`), and Anselin et al. (1996) **`LM-Error`, `LM-Lag`, `RLM-Error`, `RLM-Lag`, and `SARMA`** specification tests.
+- **Spatial Lag Model (`SAR`: $y = \rho W y + X\beta + \varepsilon$)** (`sar_ml`): Exact concentrated Maximum Likelihood using Hessenberg + Francis double-shift QR eigenvalues for exact feasible domain $(1/\lambda_{\min}, 1/\lambda_{\max})$, exact LU partial-pivoting $\ln|I - \rho W|$, Brent 1D optimization (`tol = 1e-12`), exact Anselin (1988) Fisher Information standard errors, and **LeSage & Pace (2009) Average Direct, Indirect (Spillover), and Total impacts**.
+- **Spatial Error Model (`SEM`: $y = X\beta + u,\; u = \lambda W u + \varepsilon$)** (`sem_ml`): Exact concentrated ML with spatially filtered GLS $\hat{\beta}(\lambda)$, exact $\ln|I - \lambda W|$, Brent 1D optimization, and exact Fisher Information SEs.
+- **Geographically Weighted Regression (`GWR`)** (`gwr_fit`, `gwr_select_bandwidth`): Fixed-distance and Adaptive-KNN Gaussian & Bisquare kernels, golden-section optimal **AICc** bandwidth selection, hat-matrix effective degrees of freedom $\text{tr}(S)$ and $\text{tr}(S^T S)$, local $\hat{\beta}_i$, and local $R^2_i$.
+
+### 5. Fail-Closed I/O, Audit Certificates & Offline Visualization
+- **Strict Pure-MoonBit Bytes Decoder** (`text_decode.mbt`): Supports UTF-8, UTF-8 BOM, UTF-16 LE BOM, and UTF-16 BE BOM; enforces `MAX_INPUT_BYTES = 16 MiB`; rejects invalid/overlong UTF-8, surrogates in UTF-8, truncated/lone-surrogate UTF-16, and NUL bytes.
+- **Fail-Closed CSV & GeoJSON Parser** (`parser.mbt`): Parses `# COORD_UNIT: m | km | ft` (CSV) and `"coord_unit": "m" | "km" | "ft"` (GeoJSON `Point`, `Polygon`, `MultiPolygon`), canonicalizing coordinates to meters while rejecting unrecognized semantic directives and malformed numbers with 1-based line numbers.
+- **Independent Audit Certificates** (`audit.mbt`): `audit_esda` and `audit_spreg` independently recompute weight invariants, LISA-to-Global identities, OLS/SAR/SEM residual orthogonality, Anselin SARMA duality, LeSage-Pace spillover conservation, and first-order ML optimality $|\partial \ell_c / \partial \rho| \approx 0$ (verified by 6 P0-5 tamper-detection negative-control tests).
+- **Offline Visualization** (`svg.mbt`, `report.mbt`): Self-contained 3-panel SVG (Moran scatterplot with slope $= I$, 2D LISA polygon choropleth / bubble map, and Ripley $L(r)-r$ envelope plot) and offline HTML5 analytics dashboard.
+
+---
+
+## Architecture & Repository Map
+
+```text
+moonbit-pysal/
+├── moon.mod / moon.pkg / pkg.generated.mbti   # MoonBit 1.0 module manifest & frozen public API
+├── types.mbt                                  # Public structs, enums, PysalError
+├── text_decode.mbt                            # Pure-MoonBit strict UTF-8 / UTF-16 LE/BE bytes decoder (16 MiB cap)
+├── linalg.mbt                                 # SplitMix64, erfc, betainc, LU, Householder QR, Francis QR eigenvalues, Brent/Golden-section
+├── weights.mbt                                # Sparse CSR SpatialWeights, Polygon/Grid Queen & Rook, KNN, Distance-Band, Adaptive Kernel
+├── esda.mbt                                   # Global Moran's I, Local LISA, Geary's C, Getis-Ord G/Gi*, Binary Join Counts
+├── point_pattern.mbt                          # Ripley's K/L (None/Border/Isotropic), G-function, Clark-Evans R, 2D Gaussian KDE
+├── spreg.mbt                                  # OLS + LM/RLM/SARMA, exact ML SAR & SEM, GWR + AICc selector
+├── parser.mbt                                 # Fail-closed CSV & GeoJSON FeatureCollection parser with unit canonicalization
+├── audit.mbt                                  # Independent audit_esda & audit_spreg certificates
+├── svg.mbt / report.mbt                       # Offline SVG renderer, HTML5 dashboard, JSON serializers
+├── pysal_test.mbt                             # 66 unit, integration, invariance & 6 P0-5 tamper-detection tests
+├── README.mbt.md                              # 6 executable `mbt check` API doc-tests
+├── js/                                        # MoonBit foreign_library CJS exports (`#export_name`)
+├── cmd/                                       # 4 runnable 3-backend executables (main, audit_suite, render_svg, render_html)
+├── examples/                                  # 7 original spatial fixtures + standalone `public_consumer/`
+├── tools/                                     # Zero-dep `pysal.cjs` CLI, 38 CLI contract tests, 9-mutant package gate, Release benchmark
+├── verification/                              # Offline Python NumPy/SciPy oracle (55 checks) & optional PySAL verifier
+└── .github/workflows/ci.yml                   # Complete 11-step CI workflow
+```
+
+---
+
+## Quickstart (Clone, Test & Build)
+
+Requires MoonBit `moonc >= 1.0.0-rc1` (tested on `moonc v1.0.0-rc3+59b6157b9`), Node.js `>= 20` (for the CJS CLI), and Python `>= 3.10` with `numpy`/`scipy` (for the offline oracle).
+
+```bash
+git clone https://github.com/moonport/moonbit-pysal.git
+cd moonbit-pysal
+
+# 1. Verify toolchain floor, formatting, frozen .mbti, and strict type checking
+python3 tools/check-moonc-version.py
+moon fmt --check
+moon check --target all --deny-warn
+
+# 2. Run all 72 MoonBit tests (66 unit/P0-5 + 6 README.mbt.md doc-tests) across all 3 backends
+moon test --target js --deny-warn
+moon test --target wasm-gc --deny-warn
+moon test --target native --deny-warn
+
+# 3. Build Release artifacts across all 3 backends
+moon build --target js --release --deny-warn
+moon build --target wasm-gc --release --deny-warn
+moon build --target native --release --deny-warn
+
+# 4. Run showcase, SVG/HTML renderers, and independent verification gates
+moon run cmd/main --target wasm-gc
+python3 tools/ci-consumers.py          # 38 CLI subprocess contract tests
+python3 tools/ci-public-consumer.py    # Standalone external consumer (js/wasm-gc/native)
+python3 tools/ci-package.py            # Real moon package ZIP + 9/9 adversarial mutants
+python3 verification/verify_oracle.py  # 55-check NumPy/SciPy oracle + 3-backend parity
+python3 tools/bench_perf.py            # 5-run median Release benchmark
+```
+
+---
+
+## MoonBit Library API Examples
+
+All 6 executable doc-tests live in [`README.mbt.md`](README.mbt.md) and run under `moon test --deny-warn`.
+
+### Global Moran's I, Local LISA & Audit Certificate
+
+```moonbit
+let ds = match @pysal.parse_spatial_csv(csv_text) {
+  Ok(d) => d
+  Err(e) => fail(e.message())
+}
+let crime = match ds.column("crime") {
+  Ok(v) => v
+  Err(e) => fail(e.message())
+}
+let w = match @pysal.knn_weights(ds.points, 4) {
+  Ok(wr) => wr.transform_row_standardize()
+  Err(e) => fail(e.message())
+}
+let moran = match @pysal.moran_global(crime, w, permutations=999, seed=42UL) {
+  Ok(r) => r
+  Err(e) => fail(e.message())
+}
+let lisa = match @pysal.moran_local(crime, w, permutations=999, seed=42UL) {
+  Ok(r) => r
+  Err(e) => fail(e.message())
+}
+let cert = @pysal.audit_esda(crime, w, moran, lisa)
+assert_true(cert.certified)
+```
+
+### Spatial Econometrics: OLS + LM Diagnostics + SAR ML + SEM ML + GWR
+
+```moonbit
+let ols = match @pysal.ols_fit(crime, [income, housing], feature_names=["income", "housing"]) {
+  Ok(r) => r
+  Err(e) => fail(e.message())
+}
+let lm = match @pysal.ols_spatial_diagnostics(ols, [income, housing], w) {
+  Ok(r) => r
+  Err(e) => fail(e.message())
+}
+let sar = match @pysal.sar_ml(crime, [income, housing], w, feature_names=["income", "housing"]) {
+  Ok(r) => r
+  Err(e) => fail(e.message())
+}
+let sem = match @pysal.sem_ml(crime, [income, housing], w, feature_names=["income", "housing"]) {
+  Ok(r) => r
+  Err(e) => fail(e.message())
+}
+let gwr = match @pysal.gwr_select_bandwidth(
+  crime, [income, housing], ds.points, kernel=Bisquare, mode=AdaptiveKnn,
+) {
+  Ok(r) => r
+  Err(e) => fail(e.message())
+}
+let spreg_cert = @pysal.audit_spreg(crime, [income, housing], w, ols, lm, sar, sem)
+assert_true(spreg_cert.certified)
+```
+
+---
+
+## Command-Line Interface (`tools/pysal.cjs`)
+
+`tools/pysal.cjs` is a zero-dependency Node.js CJS wrapper that delegates **100% of strict UTF-8/UTF-16 decoding, CSV/GeoJSON parsing, statistical modeling, auditing, diffing, and SVG/HTML generation** to the compiled MoonBit JS bundle (`_build/js/release/build/js/js.js`).
+
+### Supported Subcommands (13)
+
+| Subcommand | Description |
+|---|---|
+| `weights` | Build `knn`, `queen`, `rook`, `distance`, or `kernel` weights (`R/B/V/S`) and export diagnostics |
+| `moran` | Global Moran's $I$ (Normal, Randomization, SplitMix64 permutation) |
+| `lisa` | Local Moran's $I_i$ (LISA) with `HH / LL / HL / LH / NS` cluster classification |
+| `geary` | Global Geary's $C$ spatial autocorrelation |
+| `hotspot` | Getis-Ord General $G$ and Local $G_i$ / $G_i^*$ hotspot & coldspot detection |
+| `ripley` | 2D Ripley's $K(r)$, Besag's $L(r)-r$, nearest-neighbor $G(r)$, and Clark-Evans index $R$ |
+| `sar` | OLS + Anselin LM/RLM/SARMA diagnostics + exact ML SAR + LeSage-Pace spillover impacts |
+| `sem` | OLS + exact ML Spatial Error Model (SEM) |
+| `gwr` | Geographically Weighted Regression (adaptive/fixed, Gaussian/Bisquare, AICc golden-section) |
+| `audit` | Independent ESDA + SPREG audit certificates + optional `--min-moran` CI gate |
+| `diff` | Compare two datasets (e.g. `km` vs `m` invariance twin) against `--tol` |
+| `render-svg` | Render offline 3-panel SVG (Moran scatterplot + 2D LISA choropleth/bubble map + distribution) |
+| `render-html` | Render offline HTML5 spatial analytics & econometrics dashboard |
+
+### Example Invocations
+
+```bash
+# Build JS release bundle once
+moon build --target js --release --deny-warn
+
+# Global Moran's I & LISA from CSV or stdin (UTF-8 / UTF-8 BOM / UTF-16 LE/BE BOM, max 16 MiB)
+node tools/pysal.cjs moran examples/columbus_49.csv --y crime --weights knn --k 4 --permutations 999
+cat examples/columbus_49.csv | node tools/pysal.cjs lisa --stdin --y crime --k 4
+
+# Exact GeoJSON Polygon Rook vs Queen contiguity
+node tools/pysal.cjs weights examples/grid_polygons.geojson --weights queen --transform B
+
+# Spatial Lag Model (SAR) + LM diagnostics + LeSage-Pace spillover impacts
+node tools/pysal.cjs sar examples/columbus_49.csv --y crime --x income,housing --k 4
+
+# GWR AICc optimal bandwidth selection on non-stationary regime
+node tools/pysal.cjs gwr examples/gwr_spatial_regime.csv --y y_resp --x x1,x2 --mode adaptive --kernel bisquare
+
+# Verify coordinate-unit invariance (km vs m twin -> exit 0, max_drift = 0.0)
+node tools/pysal.cjs diff examples/columbus_49.csv examples/columbus_49_m.csv --y crime --x income,housing --tol 1e-12
+
+# CI audit gate & atomic exclusive HTML5 dashboard export
+node tools/pysal.cjs audit examples/columbus_49.csv --y crime --x income,housing
+node tools/pysal.cjs render-html examples/columbus_49.csv --y crime --x income,housing --out report.html --exclusive
+```
+
+### Versioned JSON Schema & Deterministic Exit Codes
+
+Every JSON subcommand returns `"schema_version": "pysal-cli/1.0"` with deterministic exit codes:
+- **`0`**: Success / audit certified / `diff` within `--tol`;
+- **`2`**: Usage error, missing file, `> 16 MiB` input cap, invalid UTF-8/UTF-16/NUL encoding, malformed CSV/GeoJSON, unknown directive, or `--out --exclusive` file collision;
+- **`3`**: `audit` certificate / `--min-moran` gate failure, or `diff` numerical drift exceeding `--tol`.
+
+---
+
+## Verified Accuracy & Release Performance
+
+Full numerical validation details and all 55 oracle checks are documented in [`VALIDATION.md`](VALIDATION.md).
+
+### Key Oracle Parity Highlights (`verification/verify_oracle.py`)
+
+| Statistical Model / Invariant | MoonBit Result | Max Abs Drift vs NumPy/SciPy |
+|---|---:|---:|
+| Coordinate Unit Invariance (`columbus_49.csv` `km` vs `m`) | exact parity | `0.000e+00` |
+| 3-Backend Parity (`js` vs `wasm-gc` vs `native`, all 7 fixtures) | bit-identical | `0.000e+00` |
+| Global Moran's $I$ + $V_N[I], V_R[I]$ (`columbus_49.csv`) | `0.8687468569` | `4.441e-16` |
+| Local LISA (49 zones) & $\frac{1}{n}\sum I_i = I_{\text{global}}$ | `HH=11, LL=12` | `1.332e-15` |
+| Global Geary's $C$ + $V_N[C], V_R[C]$ | `0.1219837780` | `8.327e-17` |
+| Getis-Ord General $G$ & Local $G_i^*$ (49 + 36 zones) | `9 Hot / 8 Cold` | `1.599e-14` |
+| Binary Join Counts (`BB`, `WW`, `BW`, analytical $z$) | exact identity | `0.000e+00` |
+| Ripley Isotropic $K(r), L(r)-r$ & Clark-Evans $R$ | `R=0.269 vs 1.871` | `5.551e-17` |
+| OLS + Moran_Res + Anselin `LM/RLM/SARMA` | `LM-Lag=29.785` | `2.665e-11` |
+| Exact ML SAR (`rho`, `log_lik`, spillovers) | `rho=0.6366, logL=-108.64` | `1.421e-14` (`log_lik`) / `4.244e-09` (`rho`) |
+| Exact ML SEM (`lambda`, `log_lik`) | `lam=0.9346, logL=-116.14` | `0.000e+00` (`log_lik`) / `5.850e-11` (`lam`) |
+| Fixed Gaussian GWR (`tr(S)`, `AICc`, 49×3 local $\hat{\beta}_i$) | `R²=0.966 vs OLS 0.283` | `5.684e-14` |
+
+### 5-Run Median Release Benchmarks (`tools/bench_perf.py`)
+
+Workload: full 7-fixture `cmd/audit_suite` pipeline (999 SplitMix64 permutations, Francis QR eigenvalues, LU log-det SAR & SEM ML, polygon Rook/Queen, isotropic Ripley $K/L$, and AICc GWR).
+
+| Target | 5-Run Median | Min | Max | Artifact Size |
+|---|---:|---:|---:|---:|
+| **Native** | **56.87 ms** | 55.29 ms | 58.91 ms | 591,872 B |
+| **Wasm-GC** | **92.93 ms** | 92.50 ms | 95.22 ms | 278,922 B |
+| **JavaScript** | **267.69 ms** | 263.79 ms | 269.58 ms | 814,401 B |
+
+---
+
+## License, Attribution & Scope Boundaries
+
+- **License**: Verbatim OSI [Apache License, Version 2.0](LICENSE) (`NOTICE` preserves upstream attribution to PySAL / BSD-3-Clause).
+- **Provenance**: See [`SOURCES.md`](SOURCES.md) for the complete 3-tier fixture and literature ledger.
+- **Explicit Out-of-Spec Non-Goals**: Binary GIS containers (Shapefile/GeoPackage/GeoParquet), PROJ/GDAL geodetic CRS reprojection, Bayesian MCMC large-$n$ SAR/SEM, multi-scale covariate-specific MGWR, and web tile map servers are intentionally outside `v0.1.0` scope (see [`VALIDATION.md`](VALIDATION.md) §6).
