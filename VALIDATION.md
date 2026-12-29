@@ -18,6 +18,7 @@ All measurements below were collected directly on **`moonc v1.0.0-rc3+59b6157b9 
 | Standalone Public Consumer | `python tools/ci-public-consumer.py` | **PASS** (`examples/public_consumer/` verified bit-identically on `js`, `wasm-gc`, `native`) |
 | Package Archive & Mutants | `python tools/ci-package.py` | **PASS** (real ZIP clean with all 8 required docs + **9/9** adversarial ZIP mutants rejected) |
 | Independent NumPy/SciPy Oracle | `python verification/verify_oracle.py` | **PASS** (**55/55** checks passed; 3-backend drift `0.000e+00`) |
+| Live Publication & CI | `mooncakes.io` + GitHub Actions (`Run 52555476846`) | **PASS** (`Hibiki2025/pysal@0.1.0` HTTP 200 at `https://mooncakes.io/docs/Hibiki2025/pysal`, all 17/17 CI steps green on Ubuntu Linux) |
 | Optional PySAL Verifier | `python -m py_compile verification/verify_pysal.py` | **PASS** (syntax verified locally; wired in `.github/workflows/ci.yml`) |
 
 ---
@@ -44,14 +45,14 @@ All 7 fixtures in `examples/` are independently solved from disk in Python 3 + N
 | Point Pattern | Clark-Evans $R$ (`0.2688` vs `1.8713`) | Clustered + Regular | `5.551e-17` | `1.0e-12` | PASS |
 | Econometrics — OLS | $\hat{\beta}$ (`max_err`), `AIC` (`272.4383`) | `columbus_49.csv` | `2.842e-14` | `1.0e-11` | PASS |
 | Econometrics — LM | Moran_Res (`I`, `z`), `LM-Err`, `LM-Lag`, `RLM-Err`, `RLM-Lag`, `SARMA` | `columbus_49.csv` | `2.665e-11` | `1.0e-10` | PASS |
-| Econometrics — SAR ML | $\hat{\rho}$ (`0.6366268023`), `SE(rho)` | `columbus_49.csv` | `4.244e-09` | `1.0e-07` | PASS |
+| Econometrics — SAR ML | $\hat{\rho}$ (`0.6366268023`), `SE(rho)` | `columbus_49.csv` | `5.684e-09` | `1.0e-07` | PASS |
 | Econometrics — SAR ML | Maximized `log_lik` (`-108.64242651`) | `columbus_49.csv` | `1.421e-14` | `1.0e-11` | PASS |
-| Econometrics — SAR ML | $\hat{\beta}$ (3 coeffs), Direct & Indirect spillovers | `columbus_49.csv` | `3.818e-07` | `1.0e-06` | PASS |
-| Econometrics — SEM ML | $\hat{\lambda}$ (`0.9346094847`), `SE(lambda)` | `columbus_49.csv` | `5.850e-11` | `1.0e-06` | PASS |
-| Econometrics — SEM ML | Maximized `log_lik` (`-116.13650817`) | `columbus_49.csv` | `0.000e+00` | `1.0e-11` | PASS |
+| Econometrics — SAR ML | $\hat{\beta}$ (3 coeffs), Direct & Indirect spillovers | `columbus_49.csv` | `5.113e-07` | `1.0e-06` | PASS |
+| Econometrics — SEM ML | $\hat{\lambda}$ (`0.9346094847`), `SE(lambda)` | `columbus_49.csv` | `1.723e-11` | `1.0e-06` | PASS |
+| Econometrics — SEM ML | Maximized `log_lik` (`-116.13650817`) | `columbus_49.csv` | `1.421e-14` | `1.0e-11` | PASS |
 | Econometrics — GWR | Fixed Gaussian: `tr(S)`, `tr(S^T S)`, `AICc`, `R²`, all 49×3 local $\hat{\beta}_i$ | `gwr_spatial_regime.csv` | `5.684e-14` | `1.0e-11` | PASS |
 
-> **Note on 1D ML Argument Precision**: For any smooth concentrated log-likelihood $\ell_c(\rho)$ in IEEE-754 double precision ($\epsilon_{\text{mach}} \approx 2.22 \times 10^{-16}$), derivative-free 1D optimization (`brent_minimize` vs `scipy.optimize.minimize_scalar`) hits the theoretical curvature precision floor $\sqrt{\epsilon_{\text{mach}}} \approx 1.5 \times 10^{-8}$ in the argument $\hat{\rho}$ (`4.24e-9`) while matching the maximized log-likelihood $\ell_c(\hat{\rho})$ to `1.42e-14` (`0.00e+00` for SEM).
+> **Note on 1D ML Argument Precision**: For any smooth concentrated log-likelihood $\ell_c(\rho)$ in IEEE-754 double precision ($\epsilon_{\text{mach}} \approx 2.22 \times 10^{-16}$), derivative-free 1D optimization (`brent_minimize`) hits the theoretical curvature precision floor $\sqrt{\epsilon_{\text{mach}}} \approx 1.5 \times 10^{-8}$ in the argument $\hat{\rho}$ (`5.68e-9` vs exact `brentq` analytical score root $\ell_c'(\rho)=0$) while matching the maximized log-likelihood $\ell_c(\hat{\rho})$ to `1.42e-14`.
 
 ---
 

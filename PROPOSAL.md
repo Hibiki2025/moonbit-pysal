@@ -4,7 +4,8 @@
 - 项目名称：moonbit-pysal：PySAL 空间统计与计量引擎的纯 MoonBit 移植（`Hibiki2025/pysal`）
 - 参赛者：Hibiki2025
 - 联系方式：https://github.com/Hibiki2025
-- GitHub 仓库链接：https://github.com/Hibiki2025/moonbit-pysal（13 个有效 commits）
+- GitHub 仓库链接：https://github.com/Hibiki2025/moonbit-pysal（16 个有效 commits）
+- Mooncakes.io 发布地址：https://mooncakes.io/docs/Hibiki2025/pysal（已发布 `Hibiki2025/pysal@0.1.0`，`moon add Hibiki2025/pysal@0.1.0`）
 - 项目方向：MoonBit 科学计算基础库 / 空间统计与 GIS 基础设施
 - 是否为移植项目：是（洁净室移植自 PySAL）
 
@@ -25,7 +26,7 @@
 - ESDA：`moran_global`（正态/随机化方差 + 置换）、`moran_local`（LISA 与 $\frac{1}{n}\sum I_i=I$）、`geary_global`、`getis_ord_general_g`/`getis_ord_local` 与 `join_counts`；
 - 点格局与计量：`ripley_k_l`（Border/Isotropic）、`g_function`、`clark_evans`、`kde_2d`；`ols_fit`、`ols_spatial_diagnostics`（`LM/RLM/SARMA`）、极大似然 `sar_ml`（含溢出）、`sem_ml` 与 `gwr_select_bandwidth`（AICc）；
 - I/O 与审计：`decode_strict_text_bytes`、`parse_spatial_csv`/`parse_geojson`（`m|km|ft`）、`audit_esda`/`audit_spreg`（6 项 P0-5 负控）及 `render_spatial_svg`/`render_spatial_html`；
-- 验证交付：7 份样例（`examples/`）、4 个 `cmd/` 程序、13 子命令 CLI（38 项契约测试）、72 项三后端 `--deny-warn` 测试（含 6 项 `README.mbt.md`）、9/9 ZIP 门禁与 55 项 NumPy/SciPy 对拍（`verification/verify_oracle.py`，详见 `VALIDATION.md` 与 `SOURCES.md`）；
+- 验证交付：7 份样例（`examples/`）、4 个 `cmd/` 程序、13 子命令 CLI（38 项契约测试）、72 项三后端 `--deny-warn` 测试（含 6 项 `README.mbt.md`）、9/9 ZIP 门禁与 55 项 NumPy/SciPy 对拍（`verification/verify_oracle.py`，GitHub Actions CI `Run 52555476846` 全绿，详见 `VALIDATION.md` 与 `SOURCES.md`）；
 - 规范外非目标：`v0.1.0` 不含 Shapefile/GeoPackage、PROJ/GDAL 投影转换、贝叶斯 MCMC、多尺度 MGWR 与瓦片服务。
 
 ## 移植或参考说明

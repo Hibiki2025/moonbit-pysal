@@ -2,7 +2,7 @@
 
 Clean-room, pure MoonBit implementation of the core **PySAL** (`libpysal`, `esda`, `spreg`, `pointpats`, `mgwr`) spatial statistics and spatial econometrics stack — running with **zero third-party runtime dependencies** and **bit-identical numerical parity (`0.000e+00` drift)** across `js`, `wasm-gc`, and `native`.
 
-> **Publication Status Notice**: This repository is bound to `Hibiki2025/pysal@0.1.0` and is verified locally via standalone workspace consumption (`examples/public_consumer/`). Do not run `moon add Hibiki2025/pysal` until publication to `mooncakes.io` is live.
+> **Published on Mooncakes.io**: `Hibiki2025/pysal@0.1.0` is live at <https://mooncakes.io/docs/Hibiki2025/pysal> (`moon add Hibiki2025/pysal@0.1.0`) and verified green on GitHub Actions CI ([Run 52555476846](https://github.com/Hibiki2025/moonbit-pysal/actions/runs/52555476846), `moonc v1.0.0-rc3`).
 
 ---
 
@@ -242,8 +242,8 @@ Full numerical validation details and all 55 oracle checks are documented in [`V
 | Binary Join Counts (`BB`, `WW`, `BW`, analytical $z$) | exact identity | `0.000e+00` |
 | Ripley Isotropic $K(r), L(r)-r$ & Clark-Evans $R$ | `R=0.269 vs 1.871` | `5.551e-17` |
 | OLS + Moran_Res + Anselin `LM/RLM/SARMA` | `LM-Lag=29.785` | `2.665e-11` |
-| Exact ML SAR (`rho`, `log_lik`, spillovers) | `rho=0.6366, logL=-108.64` | `1.421e-14` (`log_lik`) / `4.244e-09` (`rho`) |
-| Exact ML SEM (`lambda`, `log_lik`) | `lam=0.9346, logL=-116.14` | `0.000e+00` (`log_lik`) / `5.850e-11` (`lam`) |
+| Exact ML SAR (`rho`, `log_lik`, spillovers) | `rho=0.6366, logL=-108.64` | `1.421e-14` (`log_lik`) / `5.684e-09` (`rho`) |
+| Exact ML SEM (`lambda`, `log_lik`) | `lam=0.9346, logL=-116.14` | `1.421e-14` (`log_lik`) / `1.723e-11` (`lam`) |
 | Fixed Gaussian GWR (`tr(S)`, `AICc`, 49×3 local $\hat{\beta}_i$) | `R²=0.966 vs OLS 0.283` | `5.684e-14` |
 
 ### 5-Run Median Release Benchmarks (`tools/bench_perf.py`)
