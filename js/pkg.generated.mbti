@@ -1,0 +1,37 @@
+// Generated file, DON'T EDIT IT
+package "moonport/pysal/js"
+
+// Values
+pub fn cli_audit(Bytes, String) -> String
+
+pub fn cli_diff(Bytes, Bytes, String) -> String
+
+pub fn cli_geary(Bytes, String) -> String
+
+pub fn cli_gwr(Bytes, String) -> String
+
+pub fn cli_hotspot(Bytes, String) -> String
+
+pub fn cli_lisa(Bytes, String) -> String
+
+pub fn cli_moran(Bytes, String) -> String
+
+pub fn cli_render_html(Bytes, String) -> String
+
+pub fn cli_render_svg(Bytes, String) -> String
+
+pub fn cli_ripley(Bytes, String) -> String
+
+pub fn cli_sar(Bytes, String) -> String
+
+pub fn cli_sem(Bytes, String) -> String
+
+pub fn cli_weights(Bytes, String) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
