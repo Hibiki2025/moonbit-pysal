@@ -1,0 +1,25 @@
+moonbit-pysal (moonport/pysal)
+Copyright 2026 moonbit-pysal Contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Upstream Attribution and Clean-Room Notice
+------------------------------------------
+This library is an independent, clean-room pure MoonBit implementation inspired
+by the API concepts and statistical methodology of the PySAL (Python Spatial
+Analysis Library) ecosystem:
+
+  - PySAL / libpysal / esda / spreg / pointpats / mgwr
+    https://github.com/pysal/pysal
+    Copyright (c) 2007-2026, PySAL Developers
+    Original License: BSD-3-Clause
+
+No source code, compiled binaries, or third-party datasets from PySAL or its
+submodules are copied into this repository or its published MoonBit package.
+All spatial weights builders, sparse linear algebra, eigenvalue/LU log-det
+solvers, ESDA analytical/permutation statistics, 2D point pattern estimators,
+SAR/SEM maximum likelihood solvers, GWR AICc selectors, parsers, and offline
+SVG/HTML renderers are implemented from scratch in MoonBit from published
+spatial statistics literature (Cliff & Ord 1981; Anselin 1988, 1995, 1996;
+Getis & Ord 1992; Ord & Getis 1995; Clark & Evans 1954; Ripley 1976;
+Fotheringham, Brunsdon & Charlton 2002; LeSage & Pace 2009).

@@ -1,0 +1,14 @@
+_build/
+target/
+.mooncakes/
+*.zip
+*.wasm
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+.DS_Store
+Thumbs.db
+examples/public_consumer/_build/
+examples/public_consumer/target/
+examples/public_consumer/.mooncakes/
