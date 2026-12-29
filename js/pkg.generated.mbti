@@ -1,5 +1,5 @@
 // Generated file, DON'T EDIT IT
-package "moonport/pysal/js"
+package "Hibiki2025/pysal/js"
 
 // Values
 pub fn cli_audit(Bytes, String) -> String

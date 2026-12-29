@@ -1,10 +1,10 @@
 # moonbit-pysal 项目申报书
 
 ## 基本信息
-- 项目名称：moonbit-pysal：PySAL 空间统计与计量引擎的纯 MoonBit 移植（`moonport/pysal`）
-- 参赛者：moonport
-- 联系方式：https://github.com/moonport
-- GitHub 仓库链接：https://github.com/moonport/moonbit-pysal（12 个有效 commits）
+- 项目名称：moonbit-pysal：PySAL 空间统计与计量引擎的纯 MoonBit 移植（`Hibiki2025/pysal`）
+- 参赛者：Hibiki2025
+- 联系方式：https://github.com/Hibiki2025
+- GitHub 仓库链接：https://github.com/Hibiki2025/moonbit-pysal（13 个有效 commits）
 - 项目方向：MoonBit 科学计算基础库 / 空间统计与 GIS 基础设施
 - 是否为移植项目：是（洁净室移植自 PySAL）
 
@@ -18,7 +18,7 @@
 ## 预期使用场景
 1. **浏览器 Wasm-GC 离线热点分析**：规划师或流调人员导入本地 GeoJSON/CSV，调用 `parse_spatial_bytes`、`queen_contiguity`、`moran_local`、`getis_ord_local` 与 `render_spatial_svg` 实时生成 Moran 散点图和 LISA 聚类图。
 2. **CLI 批处理与 CI 回归门禁**：团队通过 `tools/pysal.cjs`（`--stdin`、`--out --exclusive`、16 MiB 上限、UTF-16 BOM）执行 `diff`（校验 `m`/`km` 零漂移）、`sar`/`gwr` 与 `audit` 门禁（退出码 `0/2/3`）。
-3. **上游基础库嵌入下游应用**：其他 MoonBit 服务引入 `moonport/pysal`（见 `examples/public_consumer/`），调用 `SpatialWeights`、`sar_ml`、`sem_ml`、`gwr_select_bandwidth` 与 `audit_spreg` 毫秒级测算空间溢出。
+3. **上游基础库嵌入下游应用**：其他 MoonBit 服务引入 `Hibiki2025/pysal`（见 `examples/public_consumer/`），调用 `SpatialWeights`、`sar_ml`、`sem_ml`、`gwr_select_bandwidth` 与 `audit_spreg` 毫秒级测算空间溢出。
 
 ## 核心功能范围
 - 空间权重：CSR `SpatialWeights`（多边形/网格 Queen/Rook、KNN、距离带与 $d^{-\alpha}$、自适应核、`B/R/V/S`）；

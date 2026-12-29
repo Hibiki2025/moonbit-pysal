@@ -1,6 +1,6 @@
 import {
   "moonbitlang/core/json",
-  "moonport/pysal",
+  "Hibiki2025/pysal",
 }
 
 pkgtype(kind: "foreign_library")

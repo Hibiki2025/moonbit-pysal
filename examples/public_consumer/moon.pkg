@@ -1,5 +1,5 @@
 import {
-  "moonport/pysal",
+  "Hibiki2025/pysal",
 }
 
 pkgtype(kind: "executable")

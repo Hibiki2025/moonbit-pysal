@@ -1,4 +1,4 @@
-# `moonport/pysal` Executable API Examples
+# `Hibiki2025/pysal` Executable API Examples
 
 Executable `mbt check` documentation tests covering spatial weights, ESDA, point pattern statistics, spatial econometrics (OLS/LM/SAR/SEM/GWR), unit invariance, and offline rendering.
 

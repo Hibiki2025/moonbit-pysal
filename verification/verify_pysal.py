@@ -3,7 +3,7 @@
 
 Runs in CI when PySAL packages are installed; exits cleanly with a skip notice when
 PySAL is absent locally. Strictly isolated offline in verification/ (never imported
-into or packaged with moonport/pysal).
+into or packaged with Hibiki2025/pysal).
 """
 
 from __future__ import annotations

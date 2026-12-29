@@ -1,5 +1,5 @@
 // Generated file, DON'T EDIT IT
-package "moonport/pysal"
+package "Hibiki2025/pysal"
 
 import {
   "moonbitlang/core/debug",

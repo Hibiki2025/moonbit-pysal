@@ -1,10 +1,10 @@
-name = "moonport/pysal"
+name = "Hibiki2025/pysal"
 
 version = "0.1.0"
 
 readme = "README.md"
 
-repository = "https://github.com/moonport/moonbit-pysal"
+repository = "https://github.com/Hibiki2025/moonbit-pysal"
 
 license = "Apache-2.0"
 

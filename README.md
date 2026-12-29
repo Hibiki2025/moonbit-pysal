@@ -1,8 +1,8 @@
-# moonbit-pysal (`moonport/pysal`)
+# moonbit-pysal (`Hibiki2025/pysal`)
 
 Clean-room, pure MoonBit implementation of the core **PySAL** (`libpysal`, `esda`, `spreg`, `pointpats`, `mgwr`) spatial statistics and spatial econometrics stack — running with **zero third-party runtime dependencies** and **bit-identical numerical parity (`0.000e+00` drift)** across `js`, `wasm-gc`, and `native`.
 
-> **Publication Status Notice**: This repository currently uses the pre-release namespace `moonport/pysal@0.1.0` and is verified locally via standalone workspace consumption (`examples/public_consumer/`). Do not run `moon add moonport/pysal` until bound and published to `mooncakes.io`.
+> **Publication Status Notice**: This repository is bound to `Hibiki2025/pysal@0.1.0` and is verified locally via standalone workspace consumption (`examples/public_consumer/`). Do not run `moon add Hibiki2025/pysal` until publication to `mooncakes.io` is live.
 
 ---
 
@@ -76,7 +76,7 @@ moonbit-pysal/
 Requires MoonBit `moonc >= 1.0.0-rc1` (tested on `moonc v1.0.0-rc3+59b6157b9`), Node.js `>= 20` (for the CJS CLI), and Python `>= 3.10` with `numpy`/`scipy` (for the offline oracle).
 
 ```bash
-git clone https://github.com/moonport/moonbit-pysal.git
+git clone https://github.com/Hibiki2025/moonbit-pysal.git
 cd moonbit-pysal
 
 # 1. Verify toolchain floor, formatting, frozen .mbti, and strict type checking
