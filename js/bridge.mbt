@@ -693,13 +693,17 @@ pub fn cli_audit(raw : Bytes, opts_json : String) -> String {
   }
   let run_spreg = opt_bool(opts, "with_spreg", true)
   if run_spreg {
+    let explicit_x = opt_string_array(opts, "x").length() > 0
     let maybe_x : (Array[String], Array[Array[Double]])? = match
       pick_x_cols(ds, y_name, opts) {
       Ok(pair) => Some(pair)
-      Err(err) => {
-        out.set("spreg_skipped", Json::string(err.message()))
-        None
-      }
+      Err(err) =>
+        if explicit_x {
+          return err_envelope("audit", err.message())
+        } else {
+          out.set("spreg_skipped", Json::string(err.message()))
+          None
+        }
     }
     match maybe_x {
       Some((x_names, x_cols)) => {
@@ -787,6 +791,7 @@ pub fn cli_diff(raw_a : Bytes, raw_b : Bytes, opts_json : String) -> String {
     geary_drift
   }
   let mut sar_rho_drift = 0.0
+  let explicit_x = opt_string_array(opts, "x").length() > 0
   let sar_drift_opt : Double? = match
     (pick_x_cols(ds_a, y_name, opts), pick_x_cols(ds_b, y_name, opts)) {
     (Ok((xn_a, xc_a)), Ok((xn_b, xc_b))) =>
@@ -796,11 +801,31 @@ pub fn cli_diff(raw_a : Bytes, raw_b : Bytes, opts_json : String) -> String {
           @pysal.sar_ml(y_b, xc_b, w_b, feature_names=xn_b),
         ) {
         (Ok(sa), Ok(sb)) => Some((sa.rho - sb.rho).abs())
-        (Err(_), _) => None
-        (Ok(_), Err(_)) => None
+        (Err(e), _) =>
+          if explicit_x {
+            return err_envelope("diff", "input A SAR: " + e.message())
+          } else {
+            None
+          }
+        (Ok(_), Err(e)) =>
+          if explicit_x {
+            return err_envelope("diff", "input B SAR: " + e.message())
+          } else {
+            None
+          }
       }
-    (Err(_), _) => None
-    (Ok(_), Err(_)) => None
+    (Err(e), _) =>
+      if explicit_x {
+        return err_envelope("diff", "input A covariates: " + e.message())
+      } else {
+        None
+      }
+    (Ok(_), Err(e)) =>
+      if explicit_x {
+        return err_envelope("diff", "input B covariates: " + e.message())
+      } else {
+        None
+      }
   }
   match sar_drift_opt {
     Some(d) => {

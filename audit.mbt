@@ -65,9 +65,9 @@ pub fn audit_esda(
   if !dim_ok {
     return finalize_certificate("esda", checks)
   }
-  // 2. Weight row-sum & S0/S1/S2 invariants
+  // 2. Weight transform invariants (R row sums, B unit weights, V S0=n, S positive S0) & S0/S1/S2
   let (s0, s1, s2) = w.s0_s1_s2()
-  let mut max_row_err = 0.0
+  let mut max_transform_err = 0.0
   let mut non_island_rows = 0
   for i = 0; i < n; i = i + 1 {
     let rs = w.row_sum(i)
@@ -76,22 +76,43 @@ pub fn audit_esda(
       match w.get_transform() {
         RowStandardized => {
           let err = (rs - 1.0).abs()
-          if err > max_row_err {
-            max_row_err = err
+          if err > max_transform_err {
+            max_transform_err = err
           }
         }
-        Binary => ()
+        Binary => {
+          let start = w.row_ptr[i]
+          let end = w.row_ptr[i + 1]
+          for p = start; p < end; p = p + 1 {
+            if w.values[p] <= 0.0 ||
+              w.values[p].is_nan() ||
+              w.values[p].is_inf() {
+              max_transform_err = 1.0
+            }
+          }
+        }
         VarianceStabilizing => ()
         Spectral => ()
       }
     }
   }
+  match w.get_transform() {
+    VarianceStabilizing => {
+      let s0_err = (s0 - n.to_double()).abs()
+      if s0_err > max_transform_err {
+        max_transform_err = s0_err
+      }
+    }
+    Binary => ()
+    RowStandardized => ()
+    Spectral => ()
+  }
   checks.push(
     make_check(
       "weights_row_sum_invariant",
-      max_row_err,
-      1.0e-12,
-      s0 > 0.0 && non_island_rows > 0 && max_row_err <= 1.0e-12,
+      max_transform_err,
+      1.0e-11,
+      s0 > 0.0 && non_island_rows > 0 && max_transform_err <= 1.0e-11,
       "transform=" + w.get_transform().code() + ", S0=" + s0.to_string(),
     ),
   )
@@ -110,7 +131,13 @@ pub fn audit_esda(
   // 3. Independent Global Moran's I & analytical expectation/variance recomputation
   let mean_y = vec_mean(y)
   let z = Array::makei(n, fn(i) { y[i] - mean_y })
-  let z2 = dot(z, z)
+  let mut z2 = 0.0
+  let mut z4 = 0.0
+  for i = 0; i < n; i = i + 1 {
+    let zi2 = z[i] * z[i]
+    z2 = z2 + zi2
+    z4 = z4 + zi2 * zi2
+  }
   let mut qf = 0.0
   for i = 0; i < n; i = i + 1 {
     let start = w.row_ptr[i]
@@ -140,9 +167,10 @@ pub fn audit_esda(
   let ei_ref = -1.0 / (nf - 1.0)
   let ei_drift = (moran.ei - ei_ref).abs()
   let s0_sq = s0 * s0
-  let vi_norm_ref = (nf * nf * s1 - nf * s2 + 3.0 * s0_sq) /
+  let vi_norm_raw = (nf * nf * s1 - nf * s2 + 3.0 * s0_sq) /
     ((nf * nf - 1.0) * s0_sq) -
     ei_ref * ei_ref
+  let vi_norm_ref = if vi_norm_raw > 0.0 { vi_norm_raw } else { 0.0 }
   let vi_drift = (moran.vi_norm - vi_norm_ref).abs()
   let z_norm_ref = if vi_norm_ref > 1.0e-30 {
     (i_ref - ei_ref) / vi_norm_ref.sqrt()
@@ -150,10 +178,28 @@ pub fn audit_esda(
     0.0
   }
   let p_norm_ref = normal_two_sided_p(z_norm_ref)
+  // Independent Randomization variance (Cliff & Ord 1981 eq. 2.21)
+  let b2 = nf * z4 / (z2 * z2)
+  let vi_rand_raw = (
+      nf * ((nf * nf - 3.0 * nf + 3.0) * s1 - nf * s2 + 3.0 * s0_sq) -
+      b2 * ((nf * nf - nf) * s1 - 2.0 * nf * s2 + 6.0 * s0_sq)
+    ) /
+    ((nf - 1.0) * (nf - 2.0) * (nf - 3.0) * s0_sq) -
+    ei_ref * ei_ref
+  let vi_rand_ref = if vi_rand_raw > 0.0 { vi_rand_raw } else { 0.0 }
+  let z_rand_ref = if vi_rand_ref > 1.0e-30 {
+    (i_ref - ei_ref) / vi_rand_ref.sqrt()
+  } else {
+    0.0
+  }
+  let p_rand_ref = normal_two_sided_p(z_rand_ref)
   let moment_drift = ei_drift +
     vi_drift +
     (moran.z_norm - z_norm_ref).abs() +
-    (moran.p_norm - p_norm_ref).abs()
+    (moran.p_norm - p_norm_ref).abs() +
+    (moran.vi_rand - vi_rand_ref).abs() +
+    (moran.z_rand - z_rand_ref).abs() +
+    (moran.p_rand - p_rand_ref).abs()
   checks.push(
     make_check(
       "moran_analytical_moments",
@@ -166,7 +212,7 @@ pub fn audit_esda(
       moran.p_rand <= 1.0 &&
       moran.p_sim > 0.0 &&
       moran.p_sim <= 1.0,
-      "E[I]/V_N[I]/z_N/p_N drift=" + moment_drift.to_string(),
+      "E[I]/V_N/V_R/z/p drift=" + moment_drift.to_string(),
     ),
   )
   // 4. Exact LISA-to-Global identity: sum_i(I_i) / S0 == I_global (and per-element recomputation)
@@ -216,7 +262,7 @@ pub fn audit_esda(
       "max |I_i - ref|=" + max_lisa_elem_err.to_string(),
     ),
   )
-  // 5. Optional Geary's C independent check
+  // 5. Optional Geary's C independent check (C + Normal & Randomization variances)
   match geary {
     None => ()
     Some(gr) => {
@@ -230,14 +276,33 @@ pub fn audit_esda(
         }
       }
       let c_ref = (nf - 1.0) / (2.0 * s0) * (num / z2)
-      let c_err = (gr.c_stat - c_ref).abs()
+      let vc_norm_raw = ((2.0 * s1 + s2) * (nf - 1.0) - 4.0 * s0_sq) /
+        (2.0 * (nf + 1.0) * s0_sq)
+      let vc_norm_ref = if vc_norm_raw > 0.0 { vc_norm_raw } else { 0.0 }
+      let term1 = (nf - 1.0) * s1 * (nf * nf - 3.0 * nf + 3.0 - (nf - 1.0) * b2)
+      let term2 = -0.25 *
+        (nf - 1.0) *
+        s2 *
+        (nf * nf + 3.0 * nf - 6.0 - (nf * nf - nf + 2.0) * b2)
+      let term3 = s0_sq * (nf * nf - 3.0 - (nf - 1.0) * (nf - 1.0) * b2)
+      let vc_rand_raw = (term1 + term2 + term3) /
+        (nf * (nf - 2.0) * (nf - 3.0) * s0_sq)
+      let vc_rand_ref = if vc_rand_raw > 0.0 { vc_rand_raw } else { 0.0 }
+      let c_err = (gr.c_stat - c_ref).abs() +
+        (gr.vc_norm - vc_norm_ref).abs() +
+        (gr.vc_rand - vc_rand_ref).abs()
       checks.push(
         make_check(
           "geary_c_recomputation",
           c_err,
-          1.0e-12,
-          c_err <= 1.0e-12 && gr.c_stat >= 0.0,
-          "reported C=" + gr.c_stat.to_string() + ", ref=" + c_ref.to_string(),
+          1.0e-11,
+          c_err <= 1.0e-11 && gr.c_stat >= 0.0,
+          "reported C=" +
+          gr.c_stat.to_string() +
+          ", ref=" +
+          c_ref.to_string() +
+          ", total_drift=" +
+          c_err.to_string(),
         ),
       )
     }
@@ -386,54 +451,86 @@ pub fn audit_spreg(
       max_sar_orth.to_string(),
     ),
   )
-  // 4. SAR exact concentrated log-likelihood parity & first-order ML optimality dL/drho ~ 0
-  let h_step = 1.0e-5
+  // 4. SAR exact concentrated log-likelihood parity & exact analytical score dL/drho == 0
   let sar_ll_ref = sar_log_likelihood_at(y, x_cols, w, sar.rho, add_intercept~)
-  let sar_ll_p = sar_log_likelihood_at(
-    y,
-    x_cols,
-    w,
-    sar.rho + h_step,
-    add_intercept~,
-  )
-  let sar_ll_m = sar_log_likelihood_at(
-    y,
-    x_cols,
-    w,
-    sar.rho - h_step,
-    add_intercept~,
-  )
-  let (sar_ll_err, sar_grad) = match (sar_ll_ref, sar_ll_p, sar_ll_m) {
-    (Ok(l0), Ok(lp), Ok(lm_v)) =>
-      ((sar.log_lik - l0).abs(), ((lp - lm_v) / (2.0 * h_step)).abs())
+  let sar_score_res : Result[Double, PysalError] = match
+    (ols_qr_solve(design, y), ols_qr_solve(design, wy)) {
+    (Ok((b0, _)), Ok((bl, _))) => {
+      let xb0 = compute_xb(design, b0)
+      let xbl = compute_xb(design, bl)
+      let e0 = Array::makei(n, fn(i) { y[i] - xb0[i] })
+      let el = Array::makei(n, fn(i) { wy[i] - xbl[i] })
+      sar_analytical_score(n, dot(e0, e0), dot(e0, el), dot(el, el), w, sar.rho)
+    }
+    (Err(err), _) => Err(err)
+    (Ok(_), Err(err)) => Err(err)
+  }
+  let (sar_ll_err, sar_grad) = match (sar_ll_ref, sar_score_res) {
+    (Ok(l0), Ok(sc)) => ((sar.log_lik - l0).abs(), sc.abs())
     _ => (1.0e9, 1.0e9)
   }
   checks.push(
     make_check(
       "sar_ml_first_order_optimality",
       sar_grad,
-      1.0e-3,
-      sar_ll_err <= 1.0e-9 && sar_grad <= 1.0e-3,
+      1.0e-6,
+      sar_ll_err <= 1.0e-9 && sar_grad <= 1.0e-6,
       "ll_err=" + sar_ll_err.to_string() + ", |dL/drho|=" + sar_grad.to_string(),
     ),
   )
-  // 5. SAR LeSage & Pace spillover conservation (Direct + Indirect == Total)
-  let mut max_spill_err = 0.0
-  for j = 0; j < sar.impacts.length(); j = j + 1 {
-    let imp = sar.impacts[j]
-    let d = (imp.direct + imp.indirect - imp.total).abs()
-    if d > max_spill_err {
-      max_spill_err = d
+  // 5. SAR LeSage & Pace spillover independent recomputation & conservation
+  let a_sar = DenseMatrix::identity(n)
+  for i = 0; i < n; i = i + 1 {
+    let start = w.row_ptr[i]
+    let end = w.row_ptr[i + 1]
+    for p = start; p < end; p = p + 1 {
+      let j = w.col_idx[p]
+      a_sar.set(i, j, a_sar.get(i, j) - sar.rho * w.values[p])
     }
+  }
+  let mut max_spill_err = 0.0
+  let expected_imp_len = if add_intercept { k - 1 } else { k }
+  match lu_decompose(a_sar) {
+    Ok(fac) =>
+      match fac.inverse() {
+        Ok(a_inv) => {
+          let mut tr_ainv = 0.0
+          let mut sum_ainv = 0.0
+          for i = 0; i < n; i = i + 1 {
+            tr_ainv = tr_ainv + a_inv.get(i, i)
+            for j = 0; j < n; j = j + 1 {
+              sum_ainv = sum_ainv + a_inv.get(i, j)
+            }
+          }
+          let mean_d = tr_ainv / n.to_double()
+          let mean_t = sum_ainv / n.to_double()
+          let start_j = if add_intercept { 1 } else { 0 }
+          for j = 0; j < sar.impacts.length(); j = j + 1 {
+            let imp = sar.impacts[j]
+            let bj = sar.beta[start_j + j]
+            let ref_d = bj * mean_d
+            let ref_t = bj * mean_t
+            let ref_ind = ref_t - ref_d
+            let d = (imp.direct + imp.indirect - imp.total).abs() +
+              (imp.direct - ref_d).abs() +
+              (imp.indirect - ref_ind).abs() +
+              (imp.total - ref_t).abs()
+            if d > max_spill_err {
+              max_spill_err = d
+            }
+          }
+        }
+        Err(_) => max_spill_err = 1.0e9
+      }
+    Err(_) => max_spill_err = 1.0e9
   }
   checks.push(
     make_check(
       "sar_spillover_conservation",
       max_spill_err,
-      1.0e-12,
-      max_spill_err <= 1.0e-12 &&
-      sar.impacts.length() == (if add_intercept { k - 1 } else { k }),
-      "max |direct + indirect - total|=" + max_spill_err.to_string(),
+      1.0e-10,
+      max_spill_err <= 1.0e-10 && sar.impacts.length() == expected_imp_len,
+      "max spillover drift vs exact (I - rho W)^-1=" + max_spill_err.to_string(),
     ),
   )
   // 6. SEM domain, log-det, GLS orthogonality & exact filtered residual equation
@@ -487,7 +584,7 @@ pub fn audit_spreg(
       max_sem_orth.to_string(),
     ),
   )
-  // 7. SEM exact log-likelihood parity & first-order ML optimality dL/dlambda ~ 0
+  // 7. SEM exact log-likelihood parity & exact analytical score dL/dlambda == 0
   let sem_ll_ref = sem_log_likelihood_at(
     y,
     x_cols,
@@ -495,31 +592,29 @@ pub fn audit_spreg(
     sem.lambda,
     add_intercept~,
   )
-  let sem_ll_p = sem_log_likelihood_at(
-    y,
-    x_cols,
-    w,
-    sem.lambda + h_step,
-    add_intercept~,
-  )
-  let sem_ll_m = sem_log_likelihood_at(
-    y,
-    x_cols,
-    w,
-    sem.lambda - h_step,
-    add_intercept~,
-  )
-  let (sem_ll_err, sem_grad) = match (sem_ll_ref, sem_ll_p, sem_ll_m) {
-    (Ok(l0), Ok(lp), Ok(lm_v)) =>
-      ((sem.log_lik - l0).abs(), ((lp - lm_v) / (2.0 * h_step)).abs())
+  let wx_audit : Array[Array[Double]] = []
+  let mut wx_ok = true
+  for j = 0; j < k; j = j + 1 {
+    match w.lag(design[j]) {
+      Ok(v) => wx_audit.push(v)
+      Err(_) => wx_ok = false
+    }
+  }
+  let sem_score_res : Result[Double, PysalError] = if wx_ok {
+    sem_analytical_score(y, wy, design, wx_audit, w, sem.lambda)
+  } else {
+    Err(DimensionMismatch("failed to compute W X for SEM score audit"))
+  }
+  let (sem_ll_err, sem_grad) = match (sem_ll_ref, sem_score_res) {
+    (Ok(l0), Ok(sc)) => ((sem.log_lik - l0).abs(), sc.abs())
     _ => (1.0e9, 1.0e9)
   }
   checks.push(
     make_check(
       "sem_ml_first_order_optimality",
       sem_grad,
-      1.0e-3,
-      sem_ll_err <= 1.0e-9 && sem_grad <= 1.0e-3,
+      1.0e-6,
+      sem_ll_err <= 1.0e-9 && sem_grad <= 1.0e-6,
       "ll_err=" +
       sem_ll_err.to_string() +
       ", |dL/dlambda|=" +
@@ -527,4 +622,217 @@ pub fn audit_spreg(
     ),
   )
   finalize_certificate("spreg", checks)
+}
+
+///|
+/// Independent verification certificate for Geographically Weighted Regression (`GwrResult`).
+/// Recomputes every local weighted normal equation `X^T W_i (y - X beta_i) == 0`,
+/// effective degrees of freedom `tr(S)` and `tr(S^T S)`, `RSS`, `R^2`, and Hurvich `AICc`
+/// from scratch, failing closed if any local parameter or goodness-of-fit metric was tampered.
+pub fn audit_gwr(
+  y : Array[Double],
+  x_cols : Array[Array[Double]],
+  points : Array[Point2D],
+  gwr : GwrResult,
+  add_intercept~ : Bool = true,
+) -> AuditCertificate {
+  let checks : Array[AuditCheck] = []
+  let n = y.length()
+  let (design, _) = match build_design_matrix(n, x_cols, [], add_intercept) {
+    Ok(pair) => pair
+    Err(err) => {
+      checks.push(
+        make_check("gwr_design_valid", 1.0, 0.0, false, err.message()),
+      )
+      return finalize_certificate("gwr", checks)
+    }
+  }
+  let k = design.length()
+  let dim_ok = n >= 4 &&
+    points.length() == n &&
+    gwr.n == n &&
+    gwr.k == k &&
+    gwr.local_betas.length() == n &&
+    gwr.fitted.length() == n &&
+    gwr.residuals.length() == n &&
+    gwr.bandwidth > 0.0 &&
+    !gwr.bandwidth.is_nan()
+  checks.push(
+    make_check(
+      "gwr_dimension_parity",
+      n.to_double(),
+      4.0,
+      dim_ok,
+      "n=" + n.to_string() + ", k=" + k.to_string(),
+    ),
+  )
+  if !dim_ok {
+    return finalize_certificate("gwr", checks)
+  }
+  // Independently recompute local WLS orthogonality, fitted values, residuals, and hat matrix traces
+  let mut max_orth = 0.0
+  let mut max_fit_err = 0.0
+  let mut tr_s_ref = 0.0
+  let mut tr_sts_ref = 0.0
+  let k_adapt = gwr.bandwidth.round().to_int()
+  for i = 0; i < n; i = i + 1 {
+    if gwr.local_betas[i].length() != k {
+      checks.push(
+        make_check(
+          "gwr_local_beta_length",
+          1.0,
+          0.0,
+          false,
+          "local_betas[" + i.to_string() + "] length mismatch",
+        ),
+      )
+      return finalize_certificate("gwr", checks)
+    }
+    let dists = Array::makei(n, fn(j) { euclid_dist(points[i], points[j]) })
+    let bw_i = match gwr.mode {
+      FixedDistance => gwr.bandwidth
+      AdaptiveKnn => {
+        if k_adapt < k + 1 || k_adapt > n {
+          checks.push(
+            make_check(
+              "gwr_bandwidth_valid", 1.0, 0.0, false, "invalid adaptive k",
+            ),
+          )
+          return finalize_certificate("gwr", checks)
+        }
+        let sorted = dists.copy()
+        sorted.sort_by(fn(a, b) { a.compare(b) })
+        let d_k = sorted[k_adapt - 1]
+        match gwr.kernel {
+          Gaussian => if d_k > 1.0e-12 { d_k } else { 1.0e-12 }
+          Bisquare => if d_k > 1.0e-12 { d_k * 1.0000001 } else { 1.0e-12 }
+        }
+      }
+    }
+    let wi = Array::makei(n, fn(j) {
+      eval_kernel_weight(dists[j], bw_i, gwr.kernel)
+    })
+    let bi = gwr.local_betas[i]
+    // Verify fitted_i = x_i^T beta_i and residual_i = y_i - fitted_i
+    let mut fit_i = 0.0
+    for c = 0; c < k; c = c + 1 {
+      fit_i = fit_i + design[c][i] * bi[c]
+    }
+    let fe = (gwr.fitted[i] - fit_i).abs() +
+      (gwr.residuals[i] - (y[i] - fit_i)).abs()
+    if fe > max_fit_err {
+      max_fit_err = fe
+    }
+    // Verify weighted normal equation X^T W_i (y - X beta_i) == 0
+    let xtwx = DenseMatrix::zeros(k, k)
+    for a = 0; a < k; a = a + 1 {
+      let mut grad_a = 0.0
+      for j = 0; j < n; j = j + 1 {
+        let wj = wi[j]
+        if wj > 0.0 {
+          let mut xj_bi = 0.0
+          for c = 0; c < k; c = c + 1 {
+            xj_bi = xj_bi + design[c][j] * bi[c]
+          }
+          grad_a = grad_a + design[a][j] * wj * (y[j] - xj_bi)
+        }
+      }
+      if grad_a.abs() > max_orth {
+        max_orth = grad_a.abs()
+      }
+      for b = a; b < k; b = b + 1 {
+        let mut s = 0.0
+        for j = 0; j < n; j = j + 1 {
+          let wj = wi[j]
+          if wj > 0.0 {
+            s = s + design[a][j] * wj * design[b][j]
+          }
+        }
+        xtwx.set(a, b, s)
+        xtwx.set(b, a, s)
+      }
+    }
+    let xi = Array::makei(k, fn(c) { design[c][i] })
+    match lu_decompose(xtwx) {
+      Ok(fac) =>
+        match fac.solve_vec(xi) {
+          Ok(xi_inv) => {
+            let mut row_sq = 0.0
+            for j = 0; j < n; j = j + 1 {
+              let wj = wi[j]
+              if wj > 0.0 {
+                let mut d_xj = 0.0
+                for c = 0; c < k; c = c + 1 {
+                  d_xj = d_xj + xi_inv[c] * design[c][j]
+                }
+                let s_ij = d_xj * wj
+                if j == i {
+                  tr_s_ref = tr_s_ref + s_ij
+                }
+                row_sq = row_sq + s_ij * s_ij
+              }
+            }
+            tr_sts_ref = tr_sts_ref + row_sq
+          }
+          Err(_) => tr_s_ref = @double.not_a_number
+        }
+      Err(_) => tr_s_ref = @double.not_a_number
+    }
+  }
+  checks.push(
+    make_check(
+      "gwr_local_wls_orthogonality",
+      max_orth + max_fit_err,
+      1.0e-7,
+      max_orth <= 1.0e-7 && max_fit_err <= 1.0e-10,
+      "max ||X^T W_i e_i||=" +
+      max_orth.to_string() +
+      ", fit_err=" +
+      max_fit_err.to_string(),
+    ),
+  )
+  let nf = n.to_double()
+  let rss_ref = dot(gwr.residuals, gwr.residuals)
+  let sigma2_ref = rss_ref / nf
+  let mean_y = vec_mean(y)
+  let mut tss = 0.0
+  for i = 0; i < n; i = i + 1 {
+    let d = y[i] - mean_y
+    tss = tss + d * d
+  }
+  let r2_ref = if tss > 1.0e-30 { 1.0 - rss_ref / tss } else { 0.0 }
+  let aic_base = if sigma2_ref > 1.0e-300 {
+    nf * @math.ln(sigma2_ref) + nf * @math.ln(2.0 * @math.PI)
+  } else {
+    -1.0e12
+  }
+  let aicc_den = nf - 2.0 - tr_s_ref
+  let aicc_ref = if aicc_den > 1.0e-9 {
+    aic_base + nf * (nf + tr_s_ref) / aicc_den
+  } else {
+    1.0e30
+  }
+  let trace_err = (gwr.tr_s - tr_s_ref).abs() + (gwr.tr_sts - tr_sts_ref).abs()
+  checks.push(
+    make_check(
+      "gwr_hat_matrix_traces",
+      trace_err,
+      1.0e-10,
+      trace_err <= 1.0e-10,
+      "tr(S) & tr(S^T S) drift=" + trace_err.to_string(),
+    ),
+  )
+  let gof_err = (gwr.rss - rss_ref).abs() +
+    (gwr.r2 - r2_ref).abs() +
+    (gwr.aicc - aicc_ref).abs()
+  checks.push(
+    make_check(
+      "gwr_rss_r2_aicc_recomputation",
+      gof_err,
+      1.0e-9,
+      gof_err <= 1.0e-9,
+      "RSS/R2/AICc drift=" + gof_err.to_string(),
+    ),
+  )
+  finalize_certificate("gwr", checks)
 }

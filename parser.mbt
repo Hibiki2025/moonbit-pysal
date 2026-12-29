@@ -256,9 +256,8 @@ pub fn parse_spatial_csv(text : String) -> Result[SpatialDataset, PysalError] {
         } else if key == "dataset" ||
           key == "description" ||
           key == "source" ||
-          key == "note" ||
-          key == "crs" {
-          // Documented non-scaling metadata headers
+          key == "note" {
+          // Documented non-scaling textual metadata headers
           continue
         } else {
           return Err(
@@ -293,6 +292,7 @@ pub fn parse_spatial_csv(text : String) -> Result[SpatialDataset, PysalError] {
   let mut y_col = -1
   let attr_indices : Array[Int32] = []
   let attr_names : Array[String] = []
+  let seen_attr : Map[String, Bool] = Map([])
   for c = 0; c < headers.length(); c = c + 1 {
     let raw_name = headers[c]
     let lower = to_lower_ascii(raw_name)
@@ -315,8 +315,20 @@ pub fn parse_spatial_csv(text : String) -> Result[SpatialDataset, PysalError] {
       }
       y_col = c
     } else {
-      attr_indices.push(c)
-      attr_names.push(raw_name)
+      match seen_attr.get(raw_name) {
+        Some(_) =>
+          return Err(
+            ParseError(
+              header_idx + 1,
+              "duplicate CSV attribute column '" + raw_name + "'",
+            ),
+          )
+        None => {
+          seen_attr.set(raw_name, true)
+          attr_indices.push(c)
+          attr_names.push(raw_name)
+        }
+      }
     }
   }
   if x_col < 0 || y_col < 0 {
@@ -488,6 +500,18 @@ fn parse_geojson_ring(
           Err(err) => return Err(err)
         }
       }
+      let first = ring[0]
+      let last = ring[ring.length() - 1]
+      if euclid_dist(first, last) >
+        1.0e-6 * (if scale > 1.0 { scale } else { 1.0 }) {
+        return Err(
+          ParseError(
+            1,
+            ctx +
+            ": GeoJSON LinearRing must be closed (first position must equal last position)",
+          ),
+        )
+      }
       Ok(ring)
     }
     Null => Err(ParseError(1, ctx + ": expected ring coordinate array"))
@@ -501,11 +525,11 @@ fn parse_geojson_ring(
 }
 
 ///|
-/// Shoelace centroid of a polygon outer ring (fallback to vertex mean if degenerate area).
-fn ring_centroid(ring : Array[Point2D]) -> Point2D {
+/// Signed double area and centroid of a polygon outer ring.
+fn ring_area_and_centroid(ring : Array[Point2D]) -> (Double, Point2D) {
   let m = ring.length()
   if m == 0 {
-    return { x: 0.0, y: 0.0, }
+    return (0.0, { x: 0.0, y: 0.0, })
   }
   let mut area2 = 0.0
   let mut cx = 0.0
@@ -519,7 +543,7 @@ fn ring_centroid(ring : Array[Point2D]) -> Point2D {
     cy = cy + (p0.y + p1.y) * cross
   }
   if area2.abs() > 1.0e-12 {
-    { x: cx / (3.0 * area2), y: cy / (3.0 * area2), }
+    (0.5 * area2.abs(), { x: cx / (3.0 * area2), y: cy / (3.0 * area2), })
   } else {
     let mut sx = 0.0
     let mut sy = 0.0
@@ -527,8 +551,15 @@ fn ring_centroid(ring : Array[Point2D]) -> Point2D {
       sx = sx + ring[i].x
       sy = sy + ring[i].y
     }
-    { x: sx / m.to_double(), y: sy / m.to_double(), }
+    (0.0, { x: sx / m.to_double(), y: sy / m.to_double(), })
   }
+}
+
+///|
+/// Shoelace centroid of a polygon outer ring (fallback to vertex mean if degenerate area).
+fn ring_centroid(ring : Array[Point2D]) -> Point2D {
+  let (_, c) = ring_area_and_centroid(ring)
+  c
 }
 
 ///|
@@ -565,6 +596,25 @@ pub fn parse_geojson(text : String) -> Result[SpatialDataset, PysalError] {
     Some(_) => return Err(ParseError(1, "GeoJSON 'type' must be a string"))
     None => return Err(ParseError(1, "GeoJSON missing required 'type' field"))
   }
+  // Fail closed on unsupported top-level semantic directives (prevent silent unit/CRS blindness)
+  let forbidden_keys : Array[String] = [
+    "unit", "units", "scale", "crs", "srid", "mode", "datatype", "endian",
+  ]
+  for fi = 0; fi < forbidden_keys.length(); fi = fi + 1 {
+    let fk = forbidden_keys[fi]
+    match obj.get(fk) {
+      Some(_) =>
+        return Err(
+          ParseError(
+            1,
+            "unsupported GeoJSON semantic key '" +
+            fk +
+            "' (use 'coord_unit': 'm' | 'km' | 'ft' with projected Cartesian coordinates)",
+          ),
+        )
+      None => ()
+    }
+  }
   let unit = match obj.get("coord_unit") {
     Some(String(u_str)) =>
       match parse_coord_unit_token(u_str, 1) {
@@ -589,6 +639,8 @@ pub fn parse_geojson(text : String) -> Result[SpatialDataset, PysalError] {
   let ids : Array[String] = []
   let points : Array[Point2D] = []
   let polygons : Array[Polygon2D] = []
+  let mut seen_point = false
+  let mut seen_poly = false
   let mut col_names : Array[String] = []
   let columns : Map[String, Array[Double]] = Map([])
   for idx = 0; idx < features.length(); idx = idx + 1 {
@@ -637,11 +689,31 @@ pub fn parse_geojson(text : String) -> Result[SpatialDataset, PysalError] {
       None => return Err(ParseError(1, ctx + ".geometry missing coordinates"))
     }
     if gtype == "Point" {
+      if seen_poly {
+        return Err(
+          ParseError(
+            1,
+            ctx +
+            ": mixed Point and Polygon geometries in one FeatureCollection are disallowed",
+          ),
+        )
+      }
+      seen_point = true
       match parse_geojson_point(coords_j, scale, ctx) {
         Ok(pt) => points.push(pt)
         Err(err) => return Err(err)
       }
     } else if gtype == "Polygon" {
+      if seen_point {
+        return Err(
+          ParseError(
+            1,
+            ctx +
+            ": mixed Point and Polygon geometries in one FeatureCollection are disallowed",
+          ),
+        )
+      }
+      seen_poly = true
       let rings_json = match coords_j {
         Array(rs) => rs
         Null =>
@@ -670,6 +742,16 @@ pub fn parse_geojson(text : String) -> Result[SpatialDataset, PysalError] {
       points.push(ring_centroid(rings[0]))
       polygons.push({ id: fid, rings, })
     } else if gtype == "MultiPolygon" {
+      if seen_point {
+        return Err(
+          ParseError(
+            1,
+            ctx +
+            ": mixed Point and MultiPolygon geometries in one FeatureCollection are disallowed",
+          ),
+        )
+      }
+      seen_poly = true
       let polys_json = match coords_j {
         Array(ps) => ps
         Null =>
@@ -701,6 +783,9 @@ pub fn parse_geojson(text : String) -> Result[SpatialDataset, PysalError] {
         return Err(ParseError(1, ctx + ": MultiPolygon is empty"))
       }
       let rings : Array[Array[Point2D]] = []
+      let mut total_area = 0.0
+      let mut w_cx = 0.0
+      let mut w_cy = 0.0
       for p = 0; p < polys_json.length(); p = p + 1 {
         let p_rings = match polys_json[p] {
           Array(rs) => rs
@@ -719,7 +804,15 @@ pub fn parse_geojson(text : String) -> Result[SpatialDataset, PysalError] {
         }
         for r = 0; r < p_rings.length(); r = r + 1 {
           match parse_geojson_ring(p_rings[r], scale, ctx) {
-            Ok(ring) => rings.push(ring)
+            Ok(ring) => {
+              if r == 0 {
+                let (a, c) = ring_area_and_centroid(ring)
+                total_area = total_area + a
+                w_cx = w_cx + a * c.x
+                w_cy = w_cy + a * c.y
+              }
+              rings.push(ring)
+            }
             Err(err) => return Err(err)
           }
         }
@@ -727,7 +820,12 @@ pub fn parse_geojson(text : String) -> Result[SpatialDataset, PysalError] {
       if rings.length() == 0 {
         return Err(ParseError(1, ctx + ": MultiPolygon has zero rings"))
       }
-      points.push(ring_centroid(rings[0]))
+      let mp_centroid : Point2D = if total_area > 1.0e-12 {
+        { x: w_cx / total_area, y: w_cy / total_area, }
+      } else {
+        ring_centroid(rings[0])
+      }
+      points.push(mp_centroid)
       polygons.push({ id: fid, rings, })
     } else {
       return Err(
