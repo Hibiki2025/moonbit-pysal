@@ -242,6 +242,20 @@ pub fn LisaQuadrant::code(self : LisaQuadrant) -> Int32 {
 }
 
 ///|
+/// Result of Bivariate Global Moran's I (`esda.Moran_BV`: spatial association between `x_i` and `(W y)_i`).
+#derive(@debug.Debug)
+pub(all) struct MoranBivariateResult {
+  n : Int32
+  i_stat : Double
+  permutations : Int32
+  ei_sim : Double
+  vi_sim : Double
+  z_sim : Double
+  p_sim : Double
+  s0 : Double
+}
+
+///|
 /// Result of Local Moran's I_i (LISA) with conditional permutation inference.
 #derive(@debug.Debug)
 pub(all) struct LisaResult {
@@ -562,6 +576,33 @@ pub(all) struct SemResult {
   fitted : Array[Double]
   u_residuals : Array[Double]
   eps_residuals : Array[Double]
+}
+
+///|
+/// Spatial Durbin Model (`SDM`: `y = rho W y + alpha + X beta + W X theta + eps`)
+/// via exact concentrated ML with exact LeSage & Pace (2009) spillover impacts.
+#derive(@debug.Debug)
+pub(all) struct SdmResult {
+  n : Int32
+  k_x : Int32
+  feature_names : Array[String]
+  rho : Double
+  rho_se : Double
+  rho_z : Double
+  rho_p : Double
+  rho_min : Double
+  rho_max : Double
+  intercept : Double
+  beta : Array[Double]
+  theta : Array[Double]
+  sigma2 : Double
+  log_lik : Double
+  aic : Double
+  pseudo_r2 : Double
+  log_det : Double
+  fitted : Array[Double]
+  residuals : Array[Double]
+  impacts : Array[SpilloverImpact]
 }
 
 ///|

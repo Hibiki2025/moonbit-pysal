@@ -1001,3 +1001,168 @@ pub fn rook_contiguity(
   }
   SpatialWeights::from_adjacency(n, neighbors, weights, transform=Binary)
 }
+
+///|
+/// Higher-order spatial contiguity weights (`libpysal.weights.higher_order`):
+/// builds exact shortest-path `order`-hop neighbors via BFS.
+/// When `lower_order = false` (default), includes only nodes at exact shortest-path
+/// distance `== order`; when `lower_order = true`, includes `1 <= dist <= order`.
+pub fn weights_higher_order(
+  w : SpatialWeights,
+  order : Int32,
+  lower_order~ : Bool = false,
+) -> Result[SpatialWeights, PysalError] {
+  let n = w.n
+  if order <= 0 {
+    return Err(
+      InvalidParameter(
+        "higher_order requires order >= 1 (got " + order.to_string() + ")",
+      ),
+    )
+  }
+  let neighbors : Array[Array[Int32]] = []
+  let weights : Array[Array[Double]] = []
+  let dist = Array::make(n, -1)
+  let queue = Array::make(n, 0)
+  for src = 0; src < n; src = src + 1 {
+    for j = 0; j < n; j = j + 1 {
+      dist[j] = -1
+    }
+    dist[src] = 0
+    queue[0] = src
+    let mut head = 0
+    let mut tail = 1
+    while head < tail {
+      let u = queue[head]
+      head = head + 1
+      let du = dist[u]
+      if du >= order {
+        continue
+      }
+      let start = w.row_ptr[u]
+      let end = w.row_ptr[u + 1]
+      for p = start; p < end; p = p + 1 {
+        let v = w.col_idx[p]
+        if dist[v] < 0 {
+          dist[v] = du + 1
+          queue[tail] = v
+          tail = tail + 1
+        }
+      }
+    }
+    let row_n : Array[Int32] = []
+    let row_w : Array[Double] = []
+    for j = 0; j < n; j = j + 1 {
+      if j != src && dist[j] > 0 {
+        let include_j = if lower_order {
+          dist[j] <= order
+        } else {
+          dist[j] == order
+        }
+        if include_j {
+          row_n.push(j)
+          row_w.push(1.0)
+        }
+      }
+    }
+    neighbors.push(row_n)
+    weights.push(row_w)
+  }
+  SpatialWeights::from_adjacency(n, neighbors, weights, transform=Binary)
+}
+
+///|
+/// Binary union of two same-dimension spatial weights graphs (`libpysal.weights.w_union`).
+pub fn weights_union(
+  a : SpatialWeights,
+  b : SpatialWeights,
+) -> Result[SpatialWeights, PysalError] {
+  if a.n != b.n {
+    return Err(
+      DimensionMismatch(
+        "weights_union requires identical dimensions (got " +
+        a.n.to_string() +
+        " vs " +
+        b.n.to_string() +
+        ")",
+      ),
+    )
+  }
+  let n = a.n
+  let neighbors : Array[Array[Int32]] = []
+  let weights : Array[Array[Double]] = []
+  for i = 0; i < n; i = i + 1 {
+    let row_n : Array[Int32] = []
+    let row_w : Array[Double] = []
+    let mut pa = a.row_ptr[i]
+    let ea = a.row_ptr[i + 1]
+    let mut pb = b.row_ptr[i]
+    let eb = b.row_ptr[i + 1]
+    while pa < ea || pb < eb {
+      if pb >= eb || (pa < ea && a.col_idx[pa] < b.col_idx[pb]) {
+        row_n.push(a.col_idx[pa])
+        row_w.push(1.0)
+        pa = pa + 1
+      } else if pa >= ea || b.col_idx[pb] < a.col_idx[pa] {
+        row_n.push(b.col_idx[pb])
+        row_w.push(1.0)
+        pb = pb + 1
+      } else {
+        row_n.push(a.col_idx[pa])
+        row_w.push(1.0)
+        pa = pa + 1
+        pb = pb + 1
+      }
+    }
+    neighbors.push(row_n)
+    weights.push(row_w)
+  }
+  SpatialWeights::from_adjacency(n, neighbors, weights, transform=Binary)
+}
+
+///|
+/// Binary intersection of two same-dimension spatial weights graphs (`libpysal.weights.w_intersection`).
+pub fn weights_intersection(
+  a : SpatialWeights,
+  b : SpatialWeights,
+) -> Result[SpatialWeights, PysalError] {
+  if a.n != b.n {
+    return Err(
+      DimensionMismatch(
+        "weights_intersection requires identical dimensions (got " +
+        a.n.to_string() +
+        " vs " +
+        b.n.to_string() +
+        ")",
+      ),
+    )
+  }
+  let n = a.n
+  let neighbors : Array[Array[Int32]] = []
+  let weights : Array[Array[Double]] = []
+  for i = 0; i < n; i = i + 1 {
+    let row_n : Array[Int32] = []
+    let row_w : Array[Double] = []
+    let mut pa = a.row_ptr[i]
+    let ea = a.row_ptr[i + 1]
+    let mut pb = b.row_ptr[i]
+    let eb = b.row_ptr[i + 1]
+    while pa < ea && pb < eb {
+      let ca = a.col_idx[pa]
+      let cb = b.col_idx[pb]
+      if ca < cb {
+        pa = pa + 1
+      } else if cb < ca {
+        pb = pb + 1
+      } else {
+        row_n.push(ca)
+        row_w.push(1.0)
+        pa = pa + 1
+        pb = pb + 1
+      }
+    }
+    neighbors.push(row_n)
+    weights.push(row_w)
+  }
+  SpatialWeights::from_adjacency(n, neighbors, weights, transform=Binary)
+}

@@ -945,3 +945,112 @@ pub fn join_counts(
     total_joins,
   })
 }
+
+///|
+/// Bivariate Global Moran's I (`esda.Moran_BV`): measures spatial correlation between
+/// standardized `x_i` and the spatial lag of standardized `y`, `(W z_y)_i`.
+/// Satisfies `I_xy = (n / S0) * (z_x^T W z_y) / sqrt((z_x^T z_x) * (z_y^T z_y))`,
+/// reducing identically to univariate `moran_global` when `x == y`.
+pub fn moran_bivariate(
+  x : Array[Double],
+  y : Array[Double],
+  w : SpatialWeights,
+  permutations~ : Int32 = 999,
+  seed~ : UInt64 = 12345UL,
+) -> Result[MoranBivariateResult, PysalError] {
+  let n = w.n()
+  if n < 4 {
+    return Err(InvalidParameter("Bivariate Moran's I requires n >= 4"))
+  }
+  if permutations < 0 {
+    return Err(InvalidParameter("permutations must be >= 0"))
+  }
+  match validate_finite_vector(x, n, "x") {
+    Err(err) => return Err(err)
+    Ok(_) => ()
+  }
+  match validate_finite_vector(y, n, "y") {
+    Err(err) => return Err(err)
+    Ok(_) => ()
+  }
+  let (s0, _, _) = w.s0_s1_s2()
+  if s0 <= 1.0e-15 {
+    return Err(InvalidParameter("spatial weights have zero total sum S0"))
+  }
+  let mean_x = vec_mean(x)
+  let mean_y = vec_mean(y)
+  let dx = Array::make(n, 0.0)
+  let dy = Array::make(n, 0.0)
+  let mut dx2 = 0.0
+  let mut dy2 = 0.0
+  for i = 0; i < n; i = i + 1 {
+    let xi = x[i] - mean_x
+    let yi = y[i] - mean_y
+    dx[i] = xi
+    dy[i] = yi
+    dx2 = dx2 + xi * xi
+    dy2 = dy2 + yi * yi
+  }
+  if dx2 <= 1.0e-30 || dy2 <= 1.0e-30 {
+    return Err(
+      InvalidParameter(
+        "Bivariate Moran's I undefined for constant x or y (zero variance)",
+      ),
+    )
+  }
+  let nf = n.to_double()
+  let sx = (dx2 / nf).sqrt()
+  let sy = (dy2 / nf).sqrt()
+  let zx = Array::makei(n, fn(i) { dx[i] / sx })
+  let zy = Array::makei(n, fn(i) { dy[i] / sy })
+  let wzy = match w.lag(zy) {
+    Ok(v) => v
+    Err(err) => return Err(err)
+  }
+  let i_stat = dot(zx, wzy) / s0
+  let mut ei_sim = 0.0
+  let mut vi_sim = 0.0
+  let mut z_sim = 0.0
+  let mut p_sim = 1.0
+  if permutations > 0 {
+    let rng = SplitMix64::new(seed)
+    let perm_zy = zy.copy()
+    let sims = Array::make(permutations, 0.0)
+    let mut larger = 0
+    let mut sum_s = 0.0
+    for p = 0; p < permutations; p = p + 1 {
+      rng.shuffle_doubles(perm_zy)
+      let mut qf = 0.0
+      for i = 0; i < n; i = i + 1 {
+        let zxi = zx[i]
+        let start = w.row_ptr[i]
+        let end = w.row_ptr[i + 1]
+        let mut lag_i = 0.0
+        for idx = start; idx < end; idx = idx + 1 {
+          lag_i = lag_i + w.values[idx] * perm_zy[w.col_idx[idx]]
+        }
+        qf = qf + zxi * lag_i
+      }
+      let si = qf / s0
+      sims[p] = si
+      sum_s = sum_s + si
+      if si >= i_stat {
+        larger = larger + 1
+      }
+    }
+    let pf = permutations.to_double()
+    ei_sim = sum_s / pf
+    let mut v_acc = 0.0
+    for p = 0; p < permutations; p = p + 1 {
+      let d = sims[p] - ei_sim
+      v_acc = v_acc + d * d
+    }
+    vi_sim = if permutations > 1 { v_acc / (pf - 1.0) } else { 0.0 }
+    let se_sim = vi_sim.sqrt()
+    z_sim = if se_sim > 1.0e-30 { (i_stat - ei_sim) / se_sim } else { 0.0 }
+    let smaller = permutations - larger
+    let tail = if smaller < larger { smaller } else { larger }
+    p_sim = (tail + 1).to_double() / (permutations + 1).to_double()
+  }
+  Ok({ n, i_stat, permutations, ei_sim, vi_sim, z_sim, p_sim, s0, })
+}

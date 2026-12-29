@@ -30,7 +30,7 @@ pub fn render_spatial_html(
   buf.write_string("</head>\n<body>\n<main>\n")
   buf.write_string("<h1>" + xml_escape(title) + "</h1>\n")
   buf.write_string(
-    "<p>Generated offline by <strong>moonbit-pysal</strong> (<code>Hibiki2025/pysal@0.1.0</code>) | Observations: " +
+    "<p>Generated offline by <strong>moonbit-pysal</strong> (<code>Hibiki2025/pysal@0.2.0</code>) | Observations: " +
     dataset.len().to_string() +
     " | Input unit: <code>" +
     dataset.unit.code() +
@@ -577,6 +577,55 @@ pub fn Kde2DResult::to_json_value(self : Kde2DResult) -> Json {
   m.set("bw_y", Json::number(self.bw_y))
   m.set("max_density", Json::number(self.max_density))
   m.set("integral_approx", Json::number(self.integral_approx))
+  Json::object(m)
+}
+
+///|
+/// Serialize `MoranBivariateResult` into a structured `Json` object.
+pub fn MoranBivariateResult::to_json_value(self : MoranBivariateResult) -> Json {
+  let m : Map[String, Json] = Map([])
+  m.set("n", Json::number(self.n.to_double()))
+  m.set("I", Json::number(self.i_stat))
+  m.set("permutations", Json::number(self.permutations.to_double()))
+  m.set("EI_sim", Json::number(self.ei_sim))
+  m.set("VI_sim", Json::number(self.vi_sim))
+  m.set("z_sim", Json::number(self.z_sim))
+  m.set("p_sim", Json::number(self.p_sim))
+  m.set("s0", Json::number(self.s0))
+  Json::object(m)
+}
+
+///|
+/// Serialize `SdmResult` into a structured `Json` object.
+pub fn SdmResult::to_json_value(self : SdmResult) -> Json {
+  let imp_arr : Array[Json] = []
+  for j = 0; j < self.impacts.length(); j = j + 1 {
+    let imp = self.impacts[j]
+    let im : Map[String, Json] = Map([])
+    im.set("feature", Json::string(imp.feature_name))
+    im.set("beta", Json::number(imp.beta))
+    im.set("direct", Json::number(imp.direct))
+    im.set("indirect", Json::number(imp.indirect))
+    im.set("total", Json::number(imp.total))
+    imp_arr.push(Json::object(im))
+  }
+  let m : Map[String, Json] = Map([])
+  m.set("n", Json::number(self.n.to_double()))
+  m.set("k_x", Json::number(self.k_x.to_double()))
+  m.set("feature_names", json_string_array(self.feature_names))
+  m.set("rho", Json::number(self.rho))
+  m.set("rho_se", Json::number(self.rho_se))
+  m.set("rho_z", Json::number(self.rho_z))
+  m.set("rho_p", Json::number(self.rho_p))
+  m.set("intercept", Json::number(self.intercept))
+  m.set("beta", json_double_array(self.beta))
+  m.set("theta", json_double_array(self.theta))
+  m.set("sigma2", Json::number(self.sigma2))
+  m.set("log_lik", Json::number(self.log_lik))
+  m.set("aic", Json::number(self.aic))
+  m.set("pseudo_r2", Json::number(self.pseudo_r2))
+  m.set("log_det", Json::number(self.log_det))
+  m.set("impacts", Json::array(imp_arr))
   Json::object(m)
 }
 

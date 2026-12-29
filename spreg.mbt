@@ -407,6 +407,109 @@ fn log_det_i_minus_param_w(
 }
 
 ///|
+/// Compute exact trace `tr(W * (I - param * W)^{-1})` via LU inversion of `I - param * W`.
+fn trace_w_ainv(
+  w : SpatialWeights,
+  param : Double,
+) -> Result[Double, PysalError] {
+  let n = w.n()
+  let a = DenseMatrix::identity(n)
+  for i = 0; i < n; i = i + 1 {
+    let start = w.row_ptr[i]
+    let end = w.row_ptr[i + 1]
+    for p = start; p < end; p = p + 1 {
+      let j = w.col_idx[p]
+      a.set(i, j, a.get(i, j) - param * w.values[p])
+    }
+  }
+  let fac = match lu_decompose(a) {
+    Ok(f) => f
+    Err(err) => return Err(err)
+  }
+  let (sign, _) = fac.signed_log_det()
+  if sign <= 0.0 {
+    return Err(
+      InvalidParameter("non-positive determinant det(I - param*W) <= 0"),
+    )
+  }
+  let a_inv = match fac.inverse() {
+    Ok(m) => m
+    Err(err) => return Err(err)
+  }
+  let mut tr = 0.0
+  for i = 0; i < n; i = i + 1 {
+    let start = w.row_ptr[i]
+    let end = w.row_ptr[i + 1]
+    for p = start; p < end; p = p + 1 {
+      tr = tr + w.values[p] * a_inv.get(w.col_idx[p], i)
+    }
+  }
+  Ok(tr)
+}
+
+///|
+/// Exact analytical first-order score `d(ll_c)/d(rho)` for SAR concentrated ML.
+fn sar_analytical_score(
+  n : Int32,
+  e0_e0 : Double,
+  e0_el : Double,
+  el_el : Double,
+  w : SpatialWeights,
+  rho : Double,
+) -> Result[Double, PysalError] {
+  let sse = e0_e0 - 2.0 * rho * e0_el + rho * rho * el_el
+  if sse <= 1.0e-300 {
+    return Err(SingularMatrix("zero SAR residual variance"))
+  }
+  let tr_b = match trace_w_ainv(w, rho) {
+    Ok(v) => v
+    Err(err) => return Err(err)
+  }
+  Ok(n.to_double() * (e0_el - rho * el_el) / sse - tr_b)
+}
+
+///|
+/// Exact analytical first-order score `d(ll_c)/d(lambda)` for SEM concentrated ML (via envelope theorem).
+fn sem_analytical_score(
+  y : Array[Double],
+  wy : Array[Double],
+  design : Array[Array[Double]],
+  wx : Array[Array[Double]],
+  w : SpatialWeights,
+  lam : Double,
+) -> Result[Double, PysalError] {
+  let n = y.length()
+  let k = design.length()
+  let y_s = spatially_filter_vec(y, wy, lam)
+  let x_s : Array[Array[Double]] = []
+  for j = 0; j < k; j = j + 1 {
+    x_s.push(spatially_filter_vec(design[j], wx[j], lam))
+  }
+  let (b_s, _) = match ols_qr_solve(x_s, y_s) {
+    Ok(pair) => pair
+    Err(err) => return Err(err)
+  }
+  let xb = compute_xb(design, b_s)
+  let wxb = compute_xb(wx, b_s)
+  let mut num = 0.0
+  let mut sse = 0.0
+  for i = 0; i < n; i = i + 1 {
+    let wu_i = wy[i] - wxb[i]
+    let eps_i = y[i] - xb[i] - lam * wu_i
+    num = num + eps_i * wu_i
+    sse = sse + eps_i * eps_i
+  }
+  if sse <= 1.0e-300 {
+    return Err(SingularMatrix("zero SEM residual variance"))
+  }
+  let tr_b = match trace_w_ainv(w, lam) {
+    Ok(v) => v
+    Err(err) => return Err(err)
+  }
+  Ok(n.to_double() * num / sse - tr_b)
+}
+
+///|
 /// Evaluate exact SAR concentrated log-likelihood at a specified `rho`.
 pub fn sar_log_likelihood_at(
   y : Array[Double],
@@ -538,7 +641,37 @@ pub fn sar_ml(
   }
   let b_lo = if best_idx > 0 { grid_pts[best_idx - 1] } else { lo }
   let b_hi = if best_idx < grid_steps { grid_pts[best_idx + 1] } else { hi }
-  let (rho_hat, neg_ll_opt) = brent_minimize(b_lo, b_hi, 1.0e-12, 120, neg_ll)
+  let (rho_brent, neg_ll_brent) = brent_minimize(
+    b_lo, b_hi, 1.0e-12, 120, neg_ll,
+  )
+  // Polish to full IEEE-754 machine precision (~1e-15) via exact analytical score root d(ll_c)/d(rho) = 0
+  let mut rho_hat = rho_brent
+  let mut neg_ll_opt = neg_ll_brent
+  let score_fn = fn(r : Double) -> Double {
+    match sar_analytical_score(n, e0_e0, e0_el, el_el, w, r) {
+      Ok(s) => s
+      Err(_) => @double.not_a_number
+    }
+  }
+  let deltas : Array[Double] = [1.0e-4, 5.0e-3]
+  for d_idx = 0; d_idx < deltas.length(); d_idx = d_idx + 1 {
+    let delta = deltas[d_idx]
+    let r_a = if rho_brent - delta > lo { rho_brent - delta } else { lo }
+    let r_b = if rho_brent + delta < hi { rho_brent + delta } else { hi }
+    if r_b > r_a {
+      match brent_root(r_a, r_b, 1.0e-15, 80, score_fn) {
+        Some(r_root) => {
+          let v_root = neg_ll(r_root)
+          if !v_root.is_nan() && v_root <= neg_ll_opt + 1.0e-13 {
+            rho_hat = r_root
+            neg_ll_opt = v_root
+          }
+          break
+        }
+        None => ()
+      }
+    }
+  }
   let log_lik = -neg_ll_opt
   let log_det = match log_det_i_minus_param_w(w, rho_hat) {
     Ok(ld) => ld
@@ -848,7 +981,37 @@ pub fn sem_ml(
   }
   let b_lo = if best_idx > 0 { grid_pts[best_idx - 1] } else { lo }
   let b_hi = if best_idx < grid_steps { grid_pts[best_idx + 1] } else { hi }
-  let (lam_hat, neg_ll_opt) = brent_minimize(b_lo, b_hi, 1.0e-12, 120, neg_ll)
+  let (lam_brent, neg_ll_brent) = brent_minimize(
+    b_lo, b_hi, 1.0e-12, 120, neg_ll,
+  )
+  // Polish to full IEEE-754 machine precision (~1e-15) via exact analytical score root d(ll_c)/d(lambda) = 0
+  let mut lam_hat = lam_brent
+  let mut neg_ll_opt = neg_ll_brent
+  let score_fn = fn(l : Double) -> Double {
+    match sem_analytical_score(y, wy, design, wx, w, l) {
+      Ok(s) => s
+      Err(_) => @double.not_a_number
+    }
+  }
+  let deltas : Array[Double] = [1.0e-4, 5.0e-3]
+  for d_idx = 0; d_idx < deltas.length(); d_idx = d_idx + 1 {
+    let delta = deltas[d_idx]
+    let l_a = if lam_brent - delta > lo { lam_brent - delta } else { lo }
+    let l_b = if lam_brent + delta < hi { lam_brent + delta } else { hi }
+    if l_b > l_a {
+      match brent_root(l_a, l_b, 1.0e-15, 80, score_fn) {
+        Some(l_root) => {
+          let v_root = neg_ll(l_root)
+          if !v_root.is_nan() && v_root <= neg_ll_opt + 1.0e-13 {
+            lam_hat = l_root
+            neg_ll_opt = v_root
+          }
+          break
+        }
+        None => ()
+      }
+    }
+  }
   let log_lik = -neg_ll_opt
   let log_det = match log_det_i_minus_param_w(w, lam_hat) {
     Ok(ld) => ld
@@ -947,6 +1110,140 @@ pub fn sem_ml(
     fitted,
     u_residuals,
     eps_residuals,
+  })
+}
+
+///|
+/// Spatial Durbin Model (`SDM`: `y = rho W y + alpha + X beta + W X theta + eps`)
+/// estimated by exact score-refined concentrated Maximum Likelihood with exact
+/// LeSage & Pace (2009) impacts `S_k(W) = (I - rho W)^{-1} (I beta_k + W theta_k)`.
+pub fn sdm_ml(
+  y : Array[Double],
+  x_cols : Array[Array[Double]],
+  w : SpatialWeights,
+  feature_names~ : Array[String] = [],
+) -> Result[SdmResult, PysalError] {
+  let n = y.length()
+  let k_x = x_cols.length()
+  if n < 5 || w.n() != n {
+    return Err(
+      DimensionMismatch("SDM ML requires n >= 5 matching weights dimension"),
+    )
+  }
+  if k_x == 0 {
+    return Err(InvalidParameter("SDM ML requires at least 1 covariate column"))
+  }
+  let base_names : Array[String] = []
+  let aug_cols : Array[Array[Double]] = []
+  let aug_names : Array[String] = []
+  for j = 0; j < k_x; j = j + 1 {
+    let fname = if j < feature_names.length() {
+      feature_names[j]
+    } else {
+      "x" + (j + 1).to_string()
+    }
+    base_names.push(fname)
+    aug_cols.push(x_cols[j])
+    aug_names.push(fname)
+  }
+  for j = 0; j < k_x; j = j + 1 {
+    match w.lag(x_cols[j]) {
+      Ok(wxj) => {
+        aug_cols.push(wxj)
+        aug_names.push("W_" + base_names[j])
+      }
+      Err(err) => return Err(err)
+    }
+  }
+  let sar = match
+    sar_ml(y, aug_cols, w, feature_names=aug_names, add_intercept=true) {
+    Ok(r) => r
+    Err(err) => return Err(err)
+  }
+  // Compute exact A^{-1} = (I - rho W)^{-1} and B = W A^{-1} = A^{-1} W for SDM impacts
+  let a_mat = DenseMatrix::identity(n)
+  for i = 0; i < n; i = i + 1 {
+    let start = w.row_ptr[i]
+    let end = w.row_ptr[i + 1]
+    for p = start; p < end; p = p + 1 {
+      let j = w.col_idx[p]
+      a_mat.set(i, j, a_mat.get(i, j) - sar.rho * w.values[p])
+    }
+  }
+  let a_lu = match lu_decompose(a_mat) {
+    Ok(f) => f
+    Err(err) => return Err(err)
+  }
+  let a_inv = match a_lu.inverse() {
+    Ok(m) => m
+    Err(err) => return Err(err)
+  }
+  let nf = n.to_double()
+  let mut tr_ainv = 0.0
+  let mut sum_ainv = 0.0
+  let mut tr_b = 0.0
+  let mut sum_b = 0.0
+  for i = 0; i < n; i = i + 1 {
+    tr_ainv = tr_ainv + a_inv.get(i, i)
+    let start = w.row_ptr[i]
+    let end = w.row_ptr[i + 1]
+    for j = 0; j < n; j = j + 1 {
+      sum_ainv = sum_ainv + a_inv.get(i, j)
+      let mut bij = 0.0
+      for p = start; p < end; p = p + 1 {
+        bij = bij + w.values[p] * a_inv.get(w.col_idx[p], j)
+      }
+      if i == j {
+        tr_b = tr_b + bij
+      }
+      sum_b = sum_b + bij
+    }
+  }
+  let mean_diag_a = tr_ainv / nf
+  let mean_total_a = sum_ainv / nf
+  let mean_diag_b = tr_b / nf
+  let mean_total_b = sum_b / nf
+  let intercept = sar.beta[0]
+  let beta : Array[Double] = []
+  let theta : Array[Double] = []
+  let impacts : Array[SpilloverImpact] = []
+  for j = 0; j < k_x; j = j + 1 {
+    let bj = sar.beta[1 + j]
+    let tj = sar.beta[1 + k_x + j]
+    beta.push(bj)
+    theta.push(tj)
+    let direct = bj * mean_diag_a + tj * mean_diag_b
+    let total = bj * mean_total_a + tj * mean_total_b
+    let indirect = total - direct
+    impacts.push({
+      feature_name: base_names[j],
+      beta: bj,
+      direct,
+      indirect,
+      total,
+    })
+  }
+  Ok({
+    n,
+    k_x,
+    feature_names: base_names,
+    rho: sar.rho,
+    rho_se: sar.rho_se,
+    rho_z: sar.rho_z,
+    rho_p: sar.rho_p,
+    rho_min: sar.rho_min,
+    rho_max: sar.rho_max,
+    intercept,
+    beta,
+    theta,
+    sigma2: sar.sigma2,
+    log_lik: sar.log_lik,
+    aic: sar.aic,
+    pseudo_r2: sar.pseudo_r2,
+    log_det: sar.log_det,
+    fitted: sar.fitted,
+    residuals: sar.residuals,
+    impacts,
   })
 }
 

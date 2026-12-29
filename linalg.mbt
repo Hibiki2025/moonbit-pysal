@@ -992,6 +992,105 @@ fn brent_minimize(
 }
 
 ///|
+/// Classic Brent-Dekker 1D root finder on `[ax, bx]` requiring a sign change `f(ax)*f(bx) <= 0`.
+/// Converges superlinearly to machine precision `tol`.
+fn brent_root(
+  ax : Double,
+  bx : Double,
+  tol : Double,
+  max_iter : Int32,
+  f : (Double) -> Double,
+) -> Double? {
+  let mut a = ax
+  let mut b = bx
+  let mut fa = f(a)
+  let mut fb = f(b)
+  if fa.is_nan() || fb.is_nan() || fa.is_inf() || fb.is_inf() {
+    return None
+  }
+  if fa == 0.0 {
+    return Some(a)
+  }
+  if fb == 0.0 {
+    return Some(b)
+  }
+  if (fa > 0.0 && fb > 0.0) || (fa < 0.0 && fb < 0.0) {
+    return None
+  }
+  let mut c = b
+  let mut fc = fb
+  let mut d = b - a
+  let mut e = d
+  let eps = 2.220446049250313e-16
+  for _iter = 0; _iter < max_iter; _iter = _iter + 1 {
+    if (fb > 0.0 && fc > 0.0) || (fb < 0.0 && fc < 0.0) {
+      c = a
+      fc = fa
+      d = b - a
+      e = d
+    }
+    if fc.abs() < fb.abs() {
+      a = b
+      b = c
+      c = a
+      fa = fb
+      fb = fc
+      fc = fa
+    }
+    let tol1 = 2.0 * eps * b.abs() + 0.5 * tol
+    let xm = 0.5 * (c - b)
+    if xm.abs() <= tol1 || fb == 0.0 {
+      return Some(b)
+    }
+    if e.abs() >= tol1 && fa.abs() > fb.abs() {
+      let s = fb / fa
+      let mut p = 0.0
+      let mut q = 0.0
+      if a == c {
+        p = 2.0 * xm * s
+        q = 1.0 - s
+      } else {
+        q = fa / fc
+        let r = fb / fc
+        p = s * (2.0 * xm * q * (q - r) - (b - a) * (r - 1.0))
+        q = (q - 1.0) * (r - 1.0) * (s - 1.0)
+      }
+      if p > 0.0 {
+        q = -q
+      }
+      p = p.abs()
+      let min1 = 3.0 * xm * q - (tol1 * q).abs()
+      let min2 = (e * q).abs()
+      let bound = if min1 < min2 { min1 } else { min2 }
+      if 2.0 * p < bound {
+        e = d
+        d = p / q
+      } else {
+        d = xm
+        e = d
+      }
+    } else {
+      d = xm
+      e = d
+    }
+    a = b
+    fa = fb
+    if d.abs() > tol1 {
+      b = b + d
+    } else if xm >= 0.0 {
+      b = b + tol1
+    } else {
+      b = b - tol1
+    }
+    fb = f(b)
+    if fb.is_nan() || fb.is_inf() {
+      return None
+    }
+  }
+  Some(b)
+}
+
+///|
 /// Continuous golden-section minimization on `[ax, bx]`.
 fn golden_section_minimize(
   ax : Double,
