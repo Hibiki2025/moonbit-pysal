@@ -1,0 +1,561 @@
+// Generated file, DON'T EDIT IT
+package "moonport/pysal"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub const MAX_INPUT_BYTES : Int32 = 16777216
+
+pub fn adaptive_kernel_weights(Array[Point2D], Int32, KernelKind) -> Result[SpatialWeights, PysalError]
+
+pub fn audit_esda(Array[Double], SpatialWeights, MoranResult, LisaResult, geary? : GearyResult?) -> AuditCertificate
+
+pub fn audit_spreg(Array[Double], Array[Array[Double]], SpatialWeights, OlsResult, LmDiagnostics, SarResult, SemResult, add_intercept? : Bool) -> AuditCertificate
+
+pub fn bounding_box_from_points(Array[Point2D], pad_fraction? : Double) -> Result[BoundingBox, PysalError]
+
+pub fn clark_evans(Array[Point2D], BoundingBox) -> Result[ClarkEvansResult, PysalError]
+
+pub fn decode_strict_text_bytes(Bytes) -> Result[String, PysalError]
+
+pub fn distance_band_weights(Array[Point2D], Double, binary? : Bool, alpha? : Double) -> Result[SpatialWeights, PysalError]
+
+pub fn g_function(Array[Point2D], BoundingBox, Array[Double]) -> Result[GFunctionResult, PysalError]
+
+pub fn geary_global(Array[Double], SpatialWeights, permutations? : Int32, seed? : UInt64) -> Result[GearyResult, PysalError]
+
+pub fn getis_ord_general_g(Array[Double], SpatialWeights, permutations? : Int32, seed? : UInt64) -> Result[GetisOrdGResult, PysalError]
+
+pub fn getis_ord_local(Array[Double], SpatialWeights, kind? : LocalGKind, alpha? : Double) -> Result[LocalGResult, PysalError]
+
+pub fn grid_queen_weights(Int32, Int32) -> Result[SpatialWeights, PysalError]
+
+pub fn grid_rook_weights(Int32, Int32) -> Result[SpatialWeights, PysalError]
+
+pub fn gwr_fit(Array[Double], Array[Array[Double]], Array[Point2D], Double, kernel? : KernelKind, mode? : GwrKernelMode, feature_names? : Array[String], add_intercept? : Bool) -> Result[GwrResult, PysalError]
+
+pub fn gwr_select_bandwidth(Array[Double], Array[Array[Double]], Array[Point2D], kernel? : KernelKind, mode? : GwrKernelMode, feature_names? : Array[String], add_intercept? : Bool) -> Result[GwrResult, PysalError]
+
+pub fn join_counts(Array[Int32], SpatialWeights, permutations? : Int32, seed? : UInt64) -> Result[JoinCountsResult, PysalError]
+
+pub fn kde_2d(Array[Point2D], BoundingBox, Int32, Int32, rule? : BandwidthRule) -> Result[Kde2DResult, PysalError]
+
+pub fn knn_weights(Array[Point2D], Int32) -> Result[SpatialWeights, PysalError]
+
+pub fn moran_global(Array[Double], SpatialWeights, permutations? : Int32, seed? : UInt64) -> Result[MoranResult, PysalError]
+
+pub fn moran_local(Array[Double], SpatialWeights, permutations? : Int32, alpha? : Double, seed? : UInt64) -> Result[LisaResult, PysalError]
+
+pub fn ols_fit(Array[Double], Array[Array[Double]], feature_names? : Array[String], add_intercept? : Bool) -> Result[OlsResult, PysalError]
+
+pub fn ols_spatial_diagnostics(OlsResult, Array[Array[Double]], SpatialWeights, add_intercept? : Bool) -> Result[LmDiagnostics, PysalError]
+
+pub fn parse_geojson(String) -> Result[SpatialDataset, PysalError]
+
+pub fn parse_geojson_bytes(Bytes) -> Result[SpatialDataset, PysalError]
+
+pub fn parse_spatial_bytes(Bytes) -> Result[SpatialDataset, PysalError]
+
+pub fn parse_spatial_csv(String) -> Result[SpatialDataset, PysalError]
+
+pub fn parse_spatial_csv_bytes(Bytes) -> Result[SpatialDataset, PysalError]
+
+pub fn queen_contiguity(Array[Polygon2D], tol? : Double) -> Result[SpatialWeights, PysalError]
+
+pub fn render_spatial_html(String, SpatialDataset, MoranResult, LisaResult, GearyResult, ols? : OlsResult?, sar? : SarResult?, sem? : SemResult?, gwr? : GwrResult?, ripley? : RipleyResult?, esda_audit? : AuditCertificate?, spreg_audit? : AuditCertificate?) -> String
+
+pub fn render_spatial_svg(String, SpatialDataset, MoranResult, LisaResult, ripley? : RipleyResult?) -> String
+
+pub fn ripley_k_l(Array[Point2D], BoundingBox, Array[Double], correction? : EdgeCorrection, simulations? : Int32, seed? : UInt64) -> Result[RipleyResult, PysalError]
+
+pub fn rook_contiguity(Array[Polygon2D], tol? : Double) -> Result[SpatialWeights, PysalError]
+
+pub fn sar_log_likelihood_at(Array[Double], Array[Array[Double]], SpatialWeights, Double, add_intercept? : Bool) -> Result[Double, PysalError]
+
+pub fn sar_ml(Array[Double], Array[Array[Double]], SpatialWeights, feature_names? : Array[String], add_intercept? : Bool) -> Result[SarResult, PysalError]
+
+pub fn sem_log_likelihood_at(Array[Double], Array[Array[Double]], SpatialWeights, Double, add_intercept? : Bool) -> Result[Double, PysalError]
+
+pub fn sem_ml(Array[Double], Array[Array[Double]], SpatialWeights, feature_names? : Array[String], add_intercept? : Bool) -> Result[SemResult, PysalError]
+
+// Errors
+
+// Types and methods
+#derive(@debug.Debug)
+pub(all) struct AuditCertificate {
+  scope : String
+  certified : Bool
+  passed_count : Int32
+  failed_count : Int32
+  checks : Array[AuditCheck]
+}
+pub fn AuditCertificate::to_json_value(Self) -> @json.Json
+
+#derive(@debug.Debug)
+pub(all) struct AuditCheck {
+  name : String
+  passed : Bool
+  measured : Double
+  tolerance : Double
+  detail : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum BandwidthRule {
+  Scott
+  Silverman
+  Manual(Double, Double)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct BoundingBox {
+  min_x : Double
+  min_y : Double
+  max_x : Double
+  max_y : Double
+}
+
+#derive(@debug.Debug)
+pub(all) struct ClarkEvansResult {
+  n : Int32
+  area : Double
+  intensity : Double
+  mean_nn_obs : Double
+  mean_nn_exp : Double
+  r_index : Double
+  se : Double
+  z_stat : Double
+  p_value : Double
+  nearest_distances : Array[Double]
+}
+pub fn ClarkEvansResult::to_json_value(Self) -> @json.Json
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CoordUnit {
+  Meters
+  Kilometers
+  Feet
+}
+pub fn CoordUnit::code(Self) -> String
+pub fn CoordUnit::to_meters_factor(Self) -> Double
+
+#derive(Eq, @debug.Debug)
+pub(all) enum EdgeCorrection {
+  NoneCorrection
+  Border
+  Isotropic
+}
+pub fn EdgeCorrection::code(Self) -> String
+
+#derive(@debug.Debug)
+pub(all) struct GFunctionResult {
+  n : Int32
+  radii : Array[Double]
+  g_observed : Array[Double]
+  g_csr : Array[Double]
+}
+pub fn GFunctionResult::to_json_value(Self) -> @json.Json
+
+#derive(@debug.Debug)
+pub(all) struct GearyResult {
+  n : Int32
+  c_stat : Double
+  ec : Double
+  vc_norm : Double
+  se_norm : Double
+  z_norm : Double
+  p_norm : Double
+  vc_rand : Double
+  se_rand : Double
+  z_rand : Double
+  p_rand : Double
+  permutations : Int32
+  ec_sim : Double
+  z_sim : Double
+  p_sim : Double
+}
+pub fn GearyResult::to_json_value(Self) -> @json.Json
+
+#derive(@debug.Debug)
+pub(all) struct GetisOrdGResult {
+  n : Int32
+  g_stat : Double
+  eg : Double
+  vg : Double
+  se : Double
+  z_norm : Double
+  p_norm : Double
+  permutations : Int32
+  p_sim : Double
+}
+pub fn GetisOrdGResult::to_json_value(Self) -> @json.Json
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GwrKernelMode {
+  FixedDistance
+  AdaptiveKnn
+}
+pub fn GwrKernelMode::code(Self) -> String
+
+#derive(@debug.Debug)
+pub(all) struct GwrResult {
+  n : Int32
+  k : Int32
+  feature_names : Array[String]
+  kernel : KernelKind
+  mode : GwrKernelMode
+  bandwidth : Double
+  local_betas : Array[Array[Double]]
+  fitted : Array[Double]
+  residuals : Array[Double]
+  local_r2 : Array[Double]
+  hat_diag : Array[Double]
+  tr_s : Double
+  tr_sts : Double
+  rss : Double
+  sigma2 : Double
+  r2 : Double
+  aicc : Double
+  aic : Double
+}
+pub fn GwrResult::to_json_value(Self) -> @json.Json
+
+#derive(@debug.Debug)
+pub(all) struct JoinCountsResult {
+  n : Int32
+  n_black : Int32
+  n_white : Int32
+  bb : Double
+  ww : Double
+  bw : Double
+  e_bb : Double
+  v_bb : Double
+  z_bb : Double
+  p_bb : Double
+  e_ww : Double
+  v_ww : Double
+  z_ww : Double
+  p_ww : Double
+  e_bw : Double
+  v_bw : Double
+  z_bw : Double
+  p_bw : Double
+  permutations : Int32
+  p_sim_bb : Double
+  p_sim_bw : Double
+  total_joins : Double
+}
+pub fn JoinCountsResult::to_json_value(Self) -> @json.Json
+
+#derive(@debug.Debug)
+pub(all) struct Kde2DResult {
+  nx : Int32
+  ny : Int32
+  x_grid : Array[Double]
+  y_grid : Array[Double]
+  density : Array[Array[Double]]
+  bw_x : Double
+  bw_y : Double
+  max_density : Double
+  integral_approx : Double
+}
+pub fn Kde2DResult::to_json_value(Self) -> @json.Json
+
+#derive(Eq, @debug.Debug)
+pub(all) enum KernelKind {
+  Gaussian
+  Bisquare
+}
+pub fn KernelKind::code(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum LisaQuadrant {
+  HH
+  LH
+  LL
+  HL
+  NotSignificant
+}
+pub fn LisaQuadrant::code(Self) -> Int32
+pub fn LisaQuadrant::label(Self) -> String
+
+#derive(@debug.Debug)
+pub(all) struct LisaResult {
+  n : Int32
+  local_i : Array[Double]
+  z_values : Array[Double]
+  lag_z_values : Array[Double]
+  quadrants : Array[LisaQuadrant]
+  clusters : Array[LisaQuadrant]
+  p_sim : Array[Double]
+  z_sim : Array[Double]
+  alpha : Double
+  permutations : Int32
+  global_i_from_local : Double
+  hh_count : Int32
+  ll_count : Int32
+  hl_count : Int32
+  lh_count : Int32
+  ns_count : Int32
+}
+pub fn LisaResult::to_json_value(Self) -> @json.Json
+
+#derive(@debug.Debug)
+pub(all) struct LmDiagnostics {
+  moran_res_i : Double
+  moran_res_ei : Double
+  moran_res_vi : Double
+  moran_res_z : Double
+  moran_res_p : Double
+  lm_error : Double
+  lm_error_p : Double
+  lm_lag : Double
+  lm_lag_p : Double
+  rlm_error : Double
+  rlm_error_p : Double
+  rlm_lag : Double
+  rlm_lag_p : Double
+  sarma : Double
+  sarma_p : Double
+  trace_t : Double
+}
+pub fn LmDiagnostics::to_json_value(Self) -> @json.Json
+
+#derive(Eq, @debug.Debug)
+pub(all) enum LocalGCluster {
+  Hotspot
+  Coldspot
+  NotSignificant
+}
+pub fn LocalGCluster::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum LocalGKind {
+  Gi
+  GiStar
+}
+
+#derive(@debug.Debug)
+pub(all) struct LocalGResult {
+  n : Int32
+  kind : LocalGKind
+  g_local : Array[Double]
+  z_scores : Array[Double]
+  p_values : Array[Double]
+  clusters : Array[LocalGCluster]
+  alpha : Double
+  hotspot_count : Int32
+  coldspot_count : Int32
+}
+pub fn LocalGResult::to_json_value(Self) -> @json.Json
+
+#derive(@debug.Debug)
+pub(all) struct MoranResult {
+  n : Int32
+  i_stat : Double
+  ei : Double
+  vi_norm : Double
+  se_norm : Double
+  z_norm : Double
+  p_norm : Double
+  vi_rand : Double
+  se_rand : Double
+  z_rand : Double
+  p_rand : Double
+  permutations : Int32
+  ei_sim : Double
+  vi_sim : Double
+  z_sim : Double
+  p_sim : Double
+  s0 : Double
+  s1 : Double
+  s2 : Double
+}
+pub fn MoranResult::to_json_value(Self) -> @json.Json
+
+#derive(@debug.Debug)
+pub(all) struct OlsResult {
+  n : Int32
+  k : Int32
+  feature_names : Array[String]
+  beta : Array[Double]
+  std_err : Array[Double]
+  t_stats : Array[Double]
+  p_values : Array[Double]
+  fitted : Array[Double]
+  residuals : Array[Double]
+  rss : Double
+  sigma2_ml : Double
+  sigma2_unbiased : Double
+  r2 : Double
+  adj_r2 : Double
+  log_lik : Double
+  aic : Double
+}
+pub fn OlsResult::to_json_value(Self) -> @json.Json
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Point2D {
+  x : Double
+  y : Double
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Polygon2D {
+  id : String
+  rings : Array[Array[Point2D]]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PysalError {
+  InputTooLarge(Int32, Int32)
+  EncodingError(String)
+  ParseError(Int32, String)
+  InvalidParameter(String)
+  DimensionMismatch(String)
+  SingularMatrix(String)
+  ConvergenceError(String)
+  EmptyDataset(String)
+}
+pub fn PysalError::message(Self) -> String
+
+#derive(@debug.Debug)
+pub(all) struct RipleyResult {
+  n : Int32
+  area : Double
+  intensity : Double
+  correction : EdgeCorrection
+  radii : Array[Double]
+  k_values : Array[Double]
+  l_minus_r : Array[Double]
+  csr_k : Array[Double]
+  env_low_l_minus_r : Array[Double]
+  env_high_l_minus_r : Array[Double]
+  simulations : Int32
+}
+pub fn RipleyResult::to_json_value(Self) -> @json.Json
+
+#derive(@debug.Debug)
+pub(all) struct SarResult {
+  n : Int32
+  k : Int32
+  feature_names : Array[String]
+  rho : Double
+  rho_se : Double
+  rho_z : Double
+  rho_p : Double
+  rho_min : Double
+  rho_max : Double
+  beta : Array[Double]
+  beta_se : Array[Double]
+  beta_z : Array[Double]
+  beta_p : Array[Double]
+  sigma2 : Double
+  log_lik : Double
+  aic : Double
+  pseudo_r2 : Double
+  log_det : Double
+  fitted : Array[Double]
+  residuals : Array[Double]
+  impacts : Array[SpilloverImpact]
+}
+pub fn SarResult::to_json_value(Self) -> @json.Json
+
+#derive(@debug.Debug)
+pub(all) struct SemResult {
+  n : Int32
+  k : Int32
+  feature_names : Array[String]
+  lambda : Double
+  lambda_se : Double
+  lambda_z : Double
+  lambda_p : Double
+  lambda_min : Double
+  lambda_max : Double
+  beta : Array[Double]
+  beta_se : Array[Double]
+  beta_z : Array[Double]
+  beta_p : Array[Double]
+  sigma2 : Double
+  log_lik : Double
+  aic : Double
+  pseudo_r2 : Double
+  log_det : Double
+  fitted : Array[Double]
+  u_residuals : Array[Double]
+  eps_residuals : Array[Double]
+}
+pub fn SemResult::to_json_value(Self) -> @json.Json
+
+#derive(@debug.Debug)
+pub(all) struct SpatialDataset {
+  ids : Array[String]
+  points : Array[Point2D]
+  polygons : Array[Polygon2D]
+  unit : CoordUnit
+  column_names : Array[String]
+  columns : Map[String, Array[Double]]
+}
+pub fn SpatialDataset::column(Self, String) -> Result[Array[Double], PysalError]
+pub fn SpatialDataset::len(Self) -> Int32
+
+#derive(@debug.Debug)
+type SpatialWeights
+pub fn SpatialWeights::diagnostics(Self) -> WeightDiagnostics
+pub fn SpatialWeights::from_adjacency(Int32, Array[Array[Int32]], Array[Array[Double]], transform? : WeightTransform) -> Result[Self, PysalError]
+pub fn SpatialWeights::get_transform(Self) -> WeightTransform
+pub fn SpatialWeights::lag(Self, Array[Double]) -> Result[Array[Double], PysalError]
+pub fn SpatialWeights::n(Self) -> Int32
+pub fn SpatialWeights::nnz(Self) -> Int32
+pub fn SpatialWeights::row_neighbors(Self, Int32) -> Array[Int32]
+pub fn SpatialWeights::row_sum(Self, Int32) -> Double
+pub fn SpatialWeights::row_weights(Self, Int32) -> Array[Double]
+pub fn SpatialWeights::s0_s1_s2(Self) -> (Double, Double, Double)
+pub fn SpatialWeights::transform_binary(Self) -> Self
+pub fn SpatialWeights::transform_row_standardize(Self) -> Self
+pub fn SpatialWeights::transform_spectral(Self) -> Result[Self, PysalError]
+pub fn SpatialWeights::transform_variance_stabilizing(Self) -> Result[Self, PysalError]
+pub fn SpatialWeights::weight_at(Self, Int32, Int32) -> Double
+pub fn SpatialWeights::with_transform(Self, WeightTransform) -> Result[Self, PysalError]
+
+#derive(@debug.Debug)
+pub(all) struct SpilloverImpact {
+  feature_name : String
+  beta : Double
+  direct : Double
+  indirect : Double
+  total : Double
+}
+
+#derive(@debug.Debug)
+pub(all) struct WeightDiagnostics {
+  n : Int32
+  nnz : Int32
+  islands : Array[Int32]
+  min_neighbors : Int32
+  max_neighbors : Int32
+  mean_neighbors : Double
+  is_symmetric : Bool
+  max_asymmetry : Double
+  s0 : Double
+  s1 : Double
+  s2 : Double
+  transform : WeightTransform
+}
+pub fn WeightDiagnostics::to_json_value(Self) -> @json.Json
+
+#derive(Eq, @debug.Debug)
+pub(all) enum WeightTransform {
+  Binary
+  RowStandardized
+  VarianceStabilizing
+  Spectral
+}
+pub fn WeightTransform::code(Self) -> String
+
+// Type aliases
+
+// Traits
