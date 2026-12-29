@@ -2,7 +2,7 @@
 
 Clean-room, pure MoonBit implementation of the core **PySAL** (`libpysal`, `esda`, `spreg`, `pointpats`, `mgwr`) spatial statistics and spatial econometrics stack — running with **zero third-party runtime dependencies** and **bit-identical numerical parity (`0.000e+00` drift)** across `js`, `wasm-gc`, and `native`.
 
-> **Published on Mooncakes.io**: `Hibiki2025/pysal@0.1.0` is live at <https://mooncakes.io/docs/Hibiki2025/pysal> (`moon add Hibiki2025/pysal@0.1.0`) and verified green on GitHub Actions CI ([Run 52555476846](https://github.com/Hibiki2025/moonbit-pysal/actions/runs/52555476846), `moonc v1.0.0-rc3`).
+> **Published on Mooncakes.io**: `Hibiki2025/pysal@0.2.0` is live at <https://mooncakes.io/docs/Hibiki2025/pysal> (`moon add Hibiki2025/pysal@0.2.0`, fresh external install verified) and verified green on GitHub Actions CI ([Run 52559598736](https://github.com/Hibiki2025/moonbit-pysal/actions/runs/52559598736), `moonc v1.0.0-rc3`, including **23/23 live upstream `libpysal 4.15.1` / `esda 2.10.0` / `spreg 1.9.2` checks**).
 
 ---
 
@@ -268,4 +268,4 @@ Workload: full 7-fixture `cmd/audit_suite` pipeline (999 SplitMix64 permutations
 
 - **License**: Verbatim OSI [Apache License, Version 2.0](LICENSE) (`NOTICE` preserves upstream attribution to PySAL / BSD-3-Clause).
 - **Provenance**: See [`SOURCES.md`](SOURCES.md) for the complete 3-tier fixture and literature ledger.
-- **Explicit Out-of-Spec Non-Goals**: Binary GIS containers (Shapefile/GeoPackage/GeoParquet), PROJ/GDAL geodetic CRS reprojection, Bayesian MCMC large-$n$ SAR/SEM, multi-scale covariate-specific MGWR, and web tile map servers are intentionally outside `v0.1.0` scope (see [`VALIDATION.md`](VALIDATION.md) §6).
+- **Explicit Out-of-Spec Non-Goals**: Binary GIS containers (Shapefile/GeoPackage/GeoParquet), PROJ/GDAL geodetic CRS reprojection, Bayesian MCMC large-$n$ SAR/SEM, multi-scale covariate-specific MGWR, and web tile map servers are intentionally outside `v0.2.0` scope (see [`VALIDATION.md`](VALIDATION.md) §6).

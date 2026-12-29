@@ -4,8 +4,8 @@
 - 项目名称：moonbit-pysal：PySAL 空间统计与计量引擎的纯 MoonBit 移植（`Hibiki2025/pysal`）
 - 参赛者：Hibiki2025
 - 联系方式：https://github.com/Hibiki2025
-- GitHub 仓库链接：https://github.com/Hibiki2025/moonbit-pysal（16 个有效 commits）
-- Mooncakes.io 发布地址：https://mooncakes.io/docs/Hibiki2025/pysal（已发布 `Hibiki2025/pysal@0.1.0`，`moon add Hibiki2025/pysal@0.1.0`）
+- GitHub 仓库链接：https://github.com/Hibiki2025/moonbit-pysal（22 个有效 commits）
+- Mooncakes.io 发布地址：https://mooncakes.io/docs/Hibiki2025/pysal（已发布 `Hibiki2025/pysal@0.2.0`，实测 `moon add Hibiki2025/pysal@0.2.0` 可直接安装运行）
 - 项目方向：MoonBit 科学计算基础库 / 空间统计与 GIS 基础设施
 - 是否为移植项目：是（洁净室移植自 PySAL）
 
@@ -22,12 +22,12 @@
 3. **上游基础库嵌入下游应用**：其他 MoonBit 服务引入 `Hibiki2025/pysal`（见 `examples/public_consumer/`），调用 `SpatialWeights`、`sar_ml`、`sem_ml`、`gwr_select_bandwidth` 与 `audit_spreg` 毫秒级测算空间溢出。
 
 ## 核心功能范围
-- 空间权重：CSR `SpatialWeights`（多边形/网格 Queen/Rook、KNN、距离带与 $d^{-\alpha}$、自适应核、`B/R/V/S`）；
-- ESDA：`moran_global`（正态/随机化方差 + 置换）、`moran_local`（LISA 与 $\frac{1}{n}\sum I_i=I$）、`geary_global`、`getis_ord_general_g`/`getis_ord_local` 与 `join_counts`；
-- 点格局与计量：`ripley_k_l`（Border/Isotropic）、`g_function`、`clark_evans`、`kde_2d`；`ols_fit`、`ols_spatial_diagnostics`（`LM/RLM/SARMA`）、极大似然 `sar_ml`（含溢出）、`sem_ml` 与 `gwr_select_bandwidth`（AICc）；
-- I/O 与审计：`decode_strict_text_bytes`、`parse_spatial_csv`/`parse_geojson`（`m|km|ft`）、`audit_esda`/`audit_spreg`（6 项 P0-5 负控）及 `render_spatial_svg`/`render_spatial_html`；
-- 验证交付：7 份样例（`examples/`）、4 个 `cmd/` 程序、13 子命令 CLI（38 项契约测试）、72 项三后端 `--deny-warn` 测试（含 6 项 `README.mbt.md`）、9/9 ZIP 门禁与 55 项 NumPy/SciPy 对拍（`verification/verify_oracle.py`，GitHub Actions CI `Run 52555476846` 全绿，详见 `VALIDATION.md` 与 `SOURCES.md`）；
-- 规范外非目标：`v0.1.0` 不含 Shapefile/GeoPackage、PROJ/GDAL 投影转换、贝叶斯 MCMC、多尺度 MGWR 与瓦片服务。
+- 空间权重：CSR `SpatialWeights`（多边形/网格 Queen/Rook、KNN、距离带与 $d^{-\alpha}$、自适应核、高阶邻接与集合并/交、`B/R/V/S` 变换及 `.gal`/`.gwt` 编解码）；
+- ESDA：`moran_global`（正态/随机化方差 + 置换）、双变量 `moran_bivariate`、`moran_local`（LISA 与 $\frac{1}{n}\sum I_i=I$）、`geary_global`、`getis_ord_general_g`/`getis_ord_local` 与 `join_counts`；
+- 点格局与计量：`ripley_k_l`（Border/Isotropic）、`g_function`、`clark_evans`、`kde_2d`；`ols_fit`、`ols_spatial_diagnostics`（`LM/RLM/SARMA`）、解析得分精化至 $10^{-16}$ 的极大似然 `sar_ml` / `sem_ml` / `sdm_ml`（含 LeSage-Pace 溢出）与 `gwr_select_bandwidth`（AICc）；
+- I/O 与审计：`decode_strict_text_bytes`、`parse_spatial_csv`/`parse_geojson`（`m|km|ft` 与未知语义指令 fail-closed）、`export_enriched_geojson`、`audit_esda`/`audit_spreg`/`audit_gwr`（12 项 P0-5 负控）及 `render_spatial_svg`/`render_spatial_html`；
+- 验证交付：7 份样例（`examples/`）、4 个 `cmd/` 程序、13 子命令 CLI（42 项契约测试）、87 项三后端 `--deny-warn` 测试（含 8 项 `README.mbt.md`）、9/9 ZIP 门禁、67 项 NumPy/SciPy 对拍（`verification/verify_oracle.py`）与 23 项上游 PySAL 实测对拍（`verification/verify_pysal.py`，Ubuntu CI `Run 52559598736` 全绿，详见 `VALIDATION.md` 与 `SOURCES.md`）；
+- 规范外非目标：`v0.2.0` 不含 Shapefile/GeoPackage、PROJ/GDAL 投影转换、贝叶斯 MCMC、多尺度 MGWR 与瓦片服务。
 
 ## 移植或参考说明
 - 原项目名称：PySAL（`libpysal` / `esda` / `spreg` / `pointpats` / `mgwr`）
