@@ -1,0 +1,5 @@
+import {
+  "moonport/pysal",
+}
+
+pkgtype(kind: "executable")

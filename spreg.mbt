@@ -1258,10 +1258,10 @@ pub fn gwr_select_bandwidth(
           ),
         )
       }
-      let lo_bw = if min_pos * 1.5 > max_d * 0.05 {
-        min_pos * 1.5
+      let lo_bw = if min_pos * 0.5 > max_d * 0.02 {
+        min_pos * 0.5
       } else {
-        max_d * 0.05
+        max_d * 0.02
       }
       let hi_bw = max_d * 1.5
       let (best_bw, _) = golden_section_minimize(lo_bw, hi_bw, 1.0e-6, 60, fn(
