@@ -23,11 +23,11 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Setup Python with NumPy and SciPy
+      - name: Setup Python with NumPy, SciPy, and upstream PySAL (libpysal, esda, spreg)
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python3 -m pip install --upgrade pip numpy scipy
+      - run: python3 -m pip install --upgrade pip numpy scipy libpysal esda spreg
 
       - name: 1. Enforce moonc >= 1.0.0-rc1 compiler floor
         run: python3 tools/check-moonc-version.py
@@ -58,7 +58,7 @@ jobs:
       - name: 7. Package archive integrity & 9 adversarial ZIP mutants gate
         run: python3 tools/ci-package.py
 
-      - name: 8. CLI subprocess contract tests (38 tests)
+      - name: 8. CLI subprocess contract tests (42 tests)
         run: python3 tools/ci-consumers.py
 
       - name: 9. Standalone external consumer across js, wasm-gc, native
@@ -72,10 +72,10 @@ jobs:
           html_out="$(moon run cmd/render_html --target wasm-gc)"
           [[ "$html_out" == "<!DOCTYPE html>"* ]]
 
-      - name: 11. Independent NumPy/SciPy oracle, optional PySAL verifier & Release benchmark
+      - name: 11. Independent NumPy/SciPy oracle, LIVE upstream PySAL verifier & Release benchmark
         run: |
           python3 verification/verify_oracle.py
           python3 -m py_compile verification/verify_pysal.py
-          python3 verification/verify_pysal.py
+          python3 verification/verify_pysal.py --require-pysal
           python3 tools/bench_perf.py
           git diff --exit-code

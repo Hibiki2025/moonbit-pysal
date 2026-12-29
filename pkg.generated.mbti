@@ -13,6 +13,8 @@ pub fn adaptive_kernel_weights(Array[Point2D], Int32, KernelKind) -> Result[Spat
 
 pub fn audit_esda(Array[Double], SpatialWeights, MoranResult, LisaResult, geary? : GearyResult?) -> AuditCertificate
 
+pub fn audit_gwr(Array[Double], Array[Array[Double]], Array[Point2D], GwrResult, add_intercept? : Bool) -> AuditCertificate
+
 pub fn audit_spreg(Array[Double], Array[Array[Double]], SpatialWeights, OlsResult, LmDiagnostics, SarResult, SemResult, add_intercept? : Bool) -> AuditCertificate
 
 pub fn bounding_box_from_points(Array[Point2D], pad_fraction? : Double) -> Result[BoundingBox, PysalError]
@@ -22,6 +24,8 @@ pub fn clark_evans(Array[Point2D], BoundingBox) -> Result[ClarkEvansResult, Pysa
 pub fn decode_strict_text_bytes(Bytes) -> Result[String, PysalError]
 
 pub fn distance_band_weights(Array[Point2D], Double, binary? : Bool, alpha? : Double) -> Result[SpatialWeights, PysalError]
+
+pub fn export_enriched_geojson(SpatialDataset, lisa? : LisaResult?, local_g? : LocalGResult?) -> Result[String, PysalError]
 
 pub fn g_function(Array[Point2D], BoundingBox, Array[Double]) -> Result[GFunctionResult, PysalError]
 
@@ -45,6 +49,8 @@ pub fn kde_2d(Array[Point2D], BoundingBox, Int32, Int32, rule? : BandwidthRule) 
 
 pub fn knn_weights(Array[Point2D], Int32) -> Result[SpatialWeights, PysalError]
 
+pub fn moran_bivariate(Array[Double], Array[Double], SpatialWeights, permutations? : Int32, seed? : UInt64) -> Result[MoranBivariateResult, PysalError]
+
 pub fn moran_global(Array[Double], SpatialWeights, permutations? : Int32, seed? : UInt64) -> Result[MoranResult, PysalError]
 
 pub fn moran_local(Array[Double], SpatialWeights, permutations? : Int32, alpha? : Double, seed? : UInt64) -> Result[LisaResult, PysalError]
@@ -53,9 +59,17 @@ pub fn ols_fit(Array[Double], Array[Array[Double]], feature_names? : Array[Strin
 
 pub fn ols_spatial_diagnostics(OlsResult, Array[Array[Double]], SpatialWeights, add_intercept? : Bool) -> Result[LmDiagnostics, PysalError]
 
+pub fn parse_gal(String) -> Result[(Array[String], SpatialWeights), PysalError]
+
+pub fn parse_gal_bytes(Bytes) -> Result[(Array[String], SpatialWeights), PysalError]
+
 pub fn parse_geojson(String) -> Result[SpatialDataset, PysalError]
 
 pub fn parse_geojson_bytes(Bytes) -> Result[SpatialDataset, PysalError]
+
+pub fn parse_gwt(String) -> Result[(Array[String], SpatialWeights), PysalError]
+
+pub fn parse_gwt_bytes(Bytes) -> Result[(Array[String], SpatialWeights), PysalError]
 
 pub fn parse_spatial_bytes(Bytes) -> Result[SpatialDataset, PysalError]
 
@@ -77,9 +91,21 @@ pub fn sar_log_likelihood_at(Array[Double], Array[Array[Double]], SpatialWeights
 
 pub fn sar_ml(Array[Double], Array[Array[Double]], SpatialWeights, feature_names? : Array[String], add_intercept? : Bool) -> Result[SarResult, PysalError]
 
+pub fn sdm_ml(Array[Double], Array[Array[Double]], SpatialWeights, feature_names? : Array[String]) -> Result[SdmResult, PysalError]
+
 pub fn sem_log_likelihood_at(Array[Double], Array[Array[Double]], SpatialWeights, Double, add_intercept? : Bool) -> Result[Double, PysalError]
 
 pub fn sem_ml(Array[Double], Array[Array[Double]], SpatialWeights, feature_names? : Array[String], add_intercept? : Bool) -> Result[SemResult, PysalError]
+
+pub fn to_gal(SpatialWeights, ids? : Array[String], dataset_name? : String) -> Result[String, PysalError]
+
+pub fn to_gwt(SpatialWeights, ids? : Array[String], dataset_name? : String) -> Result[String, PysalError]
+
+pub fn weights_higher_order(SpatialWeights, Int32, lower_order? : Bool) -> Result[SpatialWeights, PysalError]
+
+pub fn weights_intersection(SpatialWeights, SpatialWeights) -> Result[SpatialWeights, PysalError]
+
+pub fn weights_union(SpatialWeights, SpatialWeights) -> Result[SpatialWeights, PysalError]
 
 // Errors
 
@@ -353,6 +379,19 @@ pub(all) struct LocalGResult {
 pub fn LocalGResult::to_json_value(Self) -> @json.Json
 
 #derive(@debug.Debug)
+pub(all) struct MoranBivariateResult {
+  n : Int32
+  i_stat : Double
+  permutations : Int32
+  ei_sim : Double
+  vi_sim : Double
+  z_sim : Double
+  p_sim : Double
+  s0 : Double
+}
+pub fn MoranBivariateResult::to_json_value(Self) -> @json.Json
+
+#derive(@debug.Debug)
 pub(all) struct MoranResult {
   n : Int32
   i_stat : Double
@@ -463,6 +502,31 @@ pub(all) struct SarResult {
   impacts : Array[SpilloverImpact]
 }
 pub fn SarResult::to_json_value(Self) -> @json.Json
+
+#derive(@debug.Debug)
+pub(all) struct SdmResult {
+  n : Int32
+  k_x : Int32
+  feature_names : Array[String]
+  rho : Double
+  rho_se : Double
+  rho_z : Double
+  rho_p : Double
+  rho_min : Double
+  rho_max : Double
+  intercept : Double
+  beta : Array[Double]
+  theta : Array[Double]
+  sigma2 : Double
+  log_lik : Double
+  aic : Double
+  pseudo_r2 : Double
+  log_det : Double
+  fitted : Array[Double]
+  residuals : Array[Double]
+  impacts : Array[SpilloverImpact]
+}
+pub fn SdmResult::to_json_value(Self) -> @json.Json
 
 #derive(@debug.Debug)
 pub(all) struct SemResult {

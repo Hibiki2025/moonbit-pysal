@@ -595,20 +595,52 @@ def main() -> int:
     assert_err("rlm_lag", col["lm"]["rlm_lag"], osp["lm"]["rlm_lag"], 1e-10)
     assert_err("sarma", col["lm"]["sarma"], osp["lm"]["sarma"], 1e-10)
 
-    assert_err("sar_rho", col["sar"]["rho"], osp["sar"]["rho"], 1e-7)
-    assert_err("sar_rho_se", col["sar"]["rho_se"], osp["sar"]["rho_se"], 1e-7)
-    assert_err("sar_beta_max", float(np.max(np.abs(np.array(col["sar"]["beta"]) - osp["sar"]["beta"]))), 0.0, 1e-6)
+    assert_err("sar_rho", col["sar"]["rho"], osp["sar"]["rho"], 1e-11)
+    assert_err("sar_rho_se", col["sar"]["rho_se"], osp["sar"]["rho_se"], 1e-11)
+    assert_err("sar_beta_max", float(np.max(np.abs(np.array(col["sar"]["beta"]) - osp["sar"]["beta"]))), 0.0, 1e-10)
     assert_err("sar_log_lik", col["sar"]["log_lik"], osp["sar"]["log_lik"], 1e-11)
-    assert_err("sar_log_det", col["sar"]["log_det"], osp["sar"]["log_det"], 1e-6)
-    assert_err("sar_pseudo_r2", col["sar"]["pseudo_r2"], osp["sar"]["pseudo_r2"], 1e-8)
-    assert_err("sar_direct_0", col["sar"]["impacts"][0]["direct"], osp["sar"]["impacts"][0]["direct"], 1e-6)
-    assert_err("sar_indirect_0", col["sar"]["impacts"][0]["indirect"], osp["sar"]["impacts"][0]["indirect"], 1e-6)
+    assert_err("sar_log_det", col["sar"]["log_det"], osp["sar"]["log_det"], 1e-11)
+    assert_err("sar_pseudo_r2", col["sar"]["pseudo_r2"], osp["sar"]["pseudo_r2"], 1e-11)
+    assert_err("sar_direct_0", col["sar"]["impacts"][0]["direct"], osp["sar"]["impacts"][0]["direct"], 1e-10)
+    assert_err("sar_indirect_0", col["sar"]["impacts"][0]["indirect"], osp["sar"]["impacts"][0]["indirect"], 1e-10)
 
-    assert_err("sem_lambda", col["sem"]["lambda"], osp["sem"]["lambda"], 1e-6)
-    assert_err("sem_lambda_se", col["sem"]["lambda_se"], osp["sem"]["lambda_se"], 1e-6)
-    assert_err("sem_beta_max", float(np.max(np.abs(np.array(col["sem"]["beta"]) - osp["sem"]["beta"]))), 0.0, 1e-6)
+    assert_err("sem_lambda", col["sem"]["lambda"], osp["sem"]["lambda"], 1e-11)
+    assert_err("sem_lambda_se", col["sem"]["lambda_se"], osp["sem"]["lambda_se"], 1e-11)
+    assert_err("sem_beta_max", float(np.max(np.abs(np.array(col["sem"]["beta"]) - osp["sem"]["beta"]))), 0.0, 1e-10)
     assert_err("sem_log_lik", col["sem"]["log_lik"], osp["sem"]["log_lik"], 1e-11)
-    assert_err("sem_log_det", col["sem"]["log_det"], osp["sem"]["log_det"], 1e-6)
+    assert_err("sem_log_det", col["sem"]["log_det"], osp["sem"]["log_det"], 1e-11)
+
+    # 3b. Bivariate Moran's I (income vs W*crime) + exact Spatial Durbin Model (SDM) + GAL/GWT & graph algebra
+    inc = cols_km["income"]
+    zx = (inc - inc.mean()) / inc.std(ddof=0)
+    zy = (y - y.mean()) / y.std(ddof=0)
+    i_bv_ref = float(zx @ (W_r @ zy)) / float(W_r.sum())
+    assert_err("moran_bivariate_I", col["moran_bivariate"]["I"], i_bv_ref, 1e-12)
+    assert_err("gal_roundtrip_nnz", float(col["gal_roundtrip_nnz"]), float(np.count_nonzero(W_b)), 1e-12)
+    assert_err("gwt_roundtrip_s0", float(col["gwt_roundtrip_s0"]), float(W_r.sum()), 1e-12)
+
+    X_sdm_raw = np.column_stack([X_raw, W_r @ X_raw])
+    osp_sdm = oracle_spreg(y, X_sdm_raw, W_r)["sar"]
+    A_sdm_inv = np.linalg.inv(np.eye(len(y)) - osp_sdm["rho"] * W_r)
+    B_sdm = W_r @ A_sdm_inv
+    md_a, mt_a = float(np.trace(A_sdm_inv)) / len(y), float(A_sdm_inv.sum()) / len(y)
+    md_b, mt_b = float(np.trace(B_sdm)) / len(y), float(B_sdm.sum()) / len(y)
+    sdm_b = osp_sdm["beta"][1:3]
+    sdm_t = osp_sdm["beta"][3:5]
+    sdm_dir0 = float(sdm_b[0] * md_a + sdm_t[0] * md_b)
+    sdm_ind0 = float(sdm_b[0] * mt_a + sdm_t[0] * mt_b) - sdm_dir0
+    assert_err("sdm_rho", col["sdm"]["rho"], osp_sdm["rho"], 1e-11)
+    assert_err("sdm_log_lik", col["sdm"]["log_lik"], osp_sdm["log_lik"], 1e-11)
+    assert_err("sdm_beta_max", float(np.max(np.abs(np.array(col["sdm"]["beta"]) - sdm_b))), 0.0, 1e-10)
+    assert_err("sdm_theta_max", float(np.max(np.abs(np.array(col["sdm"]["theta"]) - sdm_t))), 0.0, 1e-10)
+    assert_err("sdm_direct_0", col["sdm"]["impacts"][0]["direct"], sdm_dir0, 1e-10)
+    assert_err("sdm_indirect_0", col["sdm"]["impacts"][0]["indirect"], sdm_ind0, 1e-10)
+
+    # 3c. Higher-order 4x4 grid Rook contiguity (order 2 exact = 68 directed edges) & union/intersection
+    gp = mb["grid_polygons"]
+    assert_err("grid_rook_order2_nnz", float(gp["rook_order2_nnz"]), 68.0, 1e-12)
+    assert_err("grid_union_nnz", float(gp["union_nnz"]), 84.0, 1e-12)
+    assert_err("grid_inter_nnz", float(gp["inter_nnz"]), 48.0, 1e-12)
 
     # 4. Epidemic hotspot Gi* verification
     pts_epi, cols_epi, _ = load_spatial_csv(EX / "epidemic_hotspot.csv")
@@ -662,13 +694,16 @@ def main() -> int:
         1e-11,
     )
 
+    assert mb["gwr_regime"]["audit_gwr_fixed"]["certified"] is True
+    assert mb["gwr_regime"]["audit_gwr_adaptive"]["certified"] is True
+
     print(f"\n=== Independent NumPy/SciPy Oracle Summary ({len(checks)} checks PASSED) ===")
     for name, err, tol in checks:
         print(f"  [OK] {name:36s} | abs_err = {err:.3e} (tol = {tol:.1e})")
-    max_esda_err = max(e for n, e, _ in checks if not n.startswith(("sar_", "sem_")))
-    max_ml_err = max(e for n, e, _ in checks if n.startswith(("sar_", "sem_")))
+    max_esda_err = max(e for n, e, _ in checks if not n.startswith(("sar_", "sem_", "sdm_")))
+    max_ml_err = max(e for n, e, _ in checks if n.startswith(("sar_", "sem_", "sdm_")))
     print(f"\nMax analytical/ESDA/GWR/Ripley drift vs NumPy/SciPy: {max_esda_err:.3e}")
-    print(f"Max 1D ML optimization drift (SAR/SEM) vs SciPy:     {max_ml_err:.3e}")
+    print(f"Max 1D ML optimization drift (SAR/SEM/SDM) vs SciPy: {max_ml_err:.3e}")
     print(f"Max 3-backend drift (js vs wasm-gc vs native):       {max_3b:.3e}")
     return 0
 

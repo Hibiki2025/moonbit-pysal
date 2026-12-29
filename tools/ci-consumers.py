@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI subprocess contract test suite for tools/pysal.cjs (34 contract tests).
+"""CLI subprocess contract test suite for tools/pysal.cjs (42 contract tests).
 
 Verifies all 13 subcommands, deterministic exit codes (0/2/3), 16 MiB fail-closed
 input cap (file & stdin), strict UTF-8 / UTF-8 BOM / UTF-16 LE BOM / UTF-16 BE BOM
@@ -247,6 +247,24 @@ def main() -> int:
         cjk_out = cjk_dir / "输出 报告.json"
         p_cjk = run_cli(["moran", str(cjk_csv), "--y", "crime", "--k", "4", "--out", str(cjk_out)], cwd=tdir)
         check("CJK + spaces path & cross-CWD invocation", p_cjk.returncode == 0 and json.loads(cjk_out.read_text(encoding="utf-8"))["ok"] is True)
+
+        # 35. GeoJSON unsupported 'unit' key rejected fail-closed (exit 2)
+        bad_gj_unit = b'{"type":"FeatureCollection","unit":"km","features":[{"type":"Feature","properties":{"v":1},"geometry":{"type":"Point","coordinates":[0,0]}}]}'
+        p_gju = run_cli(["moran", "--stdin"], stdin_bytes=bad_gj_unit)
+        check("GeoJSON unsupported 'unit' key rejected fail-closed (exit 2)", p_gju.returncode == 2 and b"unsupported GeoJSON semantic key" in p_gju.stderr)
+
+        # 36. GeoJSON unsupported 'crs' key rejected fail-closed (exit 2)
+        bad_gj_crs = b'{"type":"FeatureCollection","crs":{"type":"name"},"features":[{"type":"Feature","properties":{"v":1},"geometry":{"type":"Point","coordinates":[0,0]}}]}'
+        p_gjc = run_cli(["moran", "--stdin"], stdin_bytes=bad_gj_crs)
+        check("GeoJSON unsupported 'crs' key rejected fail-closed (exit 2)", p_gjc.returncode == 2 and b"unsupported GeoJSON semantic key" in p_gjc.stderr)
+
+        # 37. audit with explicit invalid --x column fails closed (exit 2, never swallows)
+        p_ax = run_cli(["audit", str(EX / "columbus_49.csv"), "--y", "crime", "--x", "no_such_col"])
+        check("audit explicit invalid --x fails closed (exit 2)", p_ax.returncode == 2 and b"not found" in p_ax.stderr)
+
+        # 38. diff with explicit invalid --x column fails closed (exit 2, never swallows)
+        p_dx = run_cli(["diff", str(EX / "columbus_49.csv"), str(EX / "columbus_49_m.csv"), "--y", "crime", "--x", "no_such_col"])
+        check("diff explicit invalid --x fails closed (exit 2)", p_dx.returncode == 2 and b"not found" in p_dx.stderr)
 
     print(f"\nAll {passed}/{total} CLI contract tests PASSED.")
     return 0

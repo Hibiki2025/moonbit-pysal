@@ -107,6 +107,34 @@ fn run_audit_suite() -> Result[Json, @pysal.PysalError] {
     Ok(r) => r
     Err(e) => return Err(e)
   }
+  let moran_bv = match
+    @pysal.moran_bivariate(income, crime, w_knn4, permutations=499, seed=42UL) {
+    Ok(r) => r
+    Err(e) => return Err(e)
+  }
+  let sdm = match
+    @pysal.sdm_ml(crime, [income, housing], w_knn4, feature_names=[
+      "income", "housing",
+    ]) {
+    Ok(r) => r
+    Err(e) => return Err(e)
+  }
+  let gal_text = match @pysal.to_gal(w_knn4_b, ids=ds_km.ids) {
+    Ok(s) => s
+    Err(e) => return Err(e)
+  }
+  let (_, w_from_gal) = match @pysal.parse_gal(gal_text) {
+    Ok(p) => p
+    Err(e) => return Err(e)
+  }
+  let gwt_text = match @pysal.to_gwt(w_knn4, ids=ds_km.ids) {
+    Ok(s) => s
+    Err(e) => return Err(e)
+  }
+  let (_, w_from_gwt) = match @pysal.parse_gwt(gwt_text) {
+    Ok(p) => p
+    Err(e) => return Err(e)
+  }
   let esda_cert = @pysal.audit_esda(
     crime,
     w_knn4,
@@ -137,6 +165,18 @@ fn run_audit_suite() -> Result[Json, @pysal.PysalError] {
     Err(e) => return Err(e)
   }
   let w_queen = match @pysal.queen_contiguity(ds_poly.polygons) {
+    Ok(w) => w
+    Err(e) => return Err(e)
+  }
+  let w_rook_order2 = match @pysal.weights_higher_order(w_rook, 2) {
+    Ok(w) => w
+    Err(e) => return Err(e)
+  }
+  let w_poly_union = match @pysal.weights_union(w_rook, w_queen) {
+    Ok(w) => w
+    Err(e) => return Err(e)
+  }
+  let w_poly_inter = match @pysal.weights_intersection(w_rook, w_queen) {
     Ok(w) => w
     Err(e) => return Err(e)
   }
@@ -298,18 +338,38 @@ fn run_audit_suite() -> Result[Json, @pysal.PysalError] {
     Ok(r) => r
     Err(e) => return Err(e)
   }
+  let gwr_fixed_cert = @pysal.audit_gwr(
+    gwr_y,
+    [gwr_x1, gwr_x2],
+    ds_gwr.points,
+    gwr_fixed,
+  )
+  let gwr_adapt_cert = @pysal.audit_gwr(
+    gwr_y,
+    [gwr_x1, gwr_x2],
+    ds_gwr.points,
+    gwr_fit_res,
+  )
 
   let root : Map[String, Json] = Map([])
   root.set("schema_version", Json::string("pysal-audit-suite/1.0"))
   root.set(
     "all_certified",
-    Json::boolean(esda_cert.certified && spreg_cert.certified),
+    Json::boolean(
+      esda_cert.certified &&
+      spreg_cert.certified &&
+      gwr_fixed_cert.certified &&
+      gwr_adapt_cert.certified,
+    ),
   )
   root.set("unit_invariance_drift", Json::number(unit_drift))
 
   let columbus : Map[String, Json] = Map([])
   columbus.set("weights", w_knn4.diagnostics().to_json_value())
+  columbus.set("gal_roundtrip_nnz", Json::number(w_from_gal.nnz().to_double()))
+  columbus.set("gwt_roundtrip_s0", Json::number(w_from_gwt.diagnostics().s0))
   columbus.set("moran", moran_km.to_json_value())
+  columbus.set("moran_bivariate", moran_bv.to_json_value())
   columbus.set("lisa", lisa.to_json_value())
   columbus.set("geary", geary.to_json_value())
   columbus.set("getis_ord_g", general_g.to_json_value())
@@ -319,6 +379,7 @@ fn run_audit_suite() -> Result[Json, @pysal.PysalError] {
   columbus.set("lm", lm.to_json_value())
   columbus.set("sar", sar_km.to_json_value())
   columbus.set("sem", sem.to_json_value())
+  columbus.set("sdm", sdm.to_json_value())
   columbus.set("audit_esda", esda_cert.to_json_value())
   columbus.set("audit_spreg", spreg_cert.to_json_value())
   root.set("columbus_49", Json::object(columbus))
@@ -326,6 +387,9 @@ fn run_audit_suite() -> Result[Json, @pysal.PysalError] {
   let poly_obj : Map[String, Json] = Map([])
   poly_obj.set("rook_diag", w_rook.diagnostics().to_json_value())
   poly_obj.set("queen_diag", w_queen.diagnostics().to_json_value())
+  poly_obj.set("rook_order2_nnz", Json::number(w_rook_order2.nnz().to_double()))
+  poly_obj.set("union_nnz", Json::number(w_poly_union.nnz().to_double()))
+  poly_obj.set("inter_nnz", Json::number(w_poly_inter.nnz().to_double()))
   poly_obj.set("moran_rook", poly_moran_rook.to_json_value())
   poly_obj.set("moran_queen", poly_moran_queen.to_json_value())
   root.set("grid_polygons", Json::object(poly_obj))
@@ -348,6 +412,8 @@ fn run_audit_suite() -> Result[Json, @pysal.PysalError] {
   gwr_obj.set("ols_baseline", gwr_ols.to_json_value())
   gwr_obj.set("gwr_adaptive_aicc", gwr_fit_res.to_json_value())
   gwr_obj.set("gwr_fixed_gaussian", gwr_fixed.to_json_value())
+  gwr_obj.set("audit_gwr_fixed", gwr_fixed_cert.to_json_value())
+  gwr_obj.set("audit_gwr_adaptive", gwr_adapt_cert.to_json_value())
   root.set("gwr_regime", Json::object(gwr_obj))
 
   Ok(Json::object(root))

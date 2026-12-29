@@ -1690,3 +1690,468 @@ test "SpatialDataset::column returns clean InvalidParameter for missing column" 
   }
   assert_true(ds.column("nonexistent") is Err(InvalidParameter(_)))
 }
+
+// =========================================================================
+// 9. v0.2.0 Hardening: Fail-Closed GeoJSON/CSV, Extended P0-5 Audits,
+//    GAL/GWT Codecs, Higher-Order Weights, Bivariate Moran, SDM & Export
+// =========================================================================
+
+///|
+test "P0-5 parser hardening: parse_geojson rejects unsupported unit, crs, scale, unclosed ring, mixed geoms" {
+  let bad_unit =
+    #|{"type":"FeatureCollection","unit":"km","features":[{"type":"Feature","properties":{"v":1},"geometry":{"type":"Point","coordinates":[0,0]}}]}
+  let bad_crs =
+    #|{"type":"FeatureCollection","crs":{"type":"name","properties":{"name":"EPSG:4326"}},"features":[{"type":"Feature","properties":{"v":1},"geometry":{"type":"Point","coordinates":[0,0]}}]}
+  let unclosed =
+    #|{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"v":1},"geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1]]]}}]}
+  let mixed =
+    #|{"type":"FeatureCollection","features":[
+    #|  {"type":"Feature","properties":{"v":1},"geometry":{"type":"Point","coordinates":[0,0]}},
+    #|  {"type":"Feature","properties":{"v":2},"geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}}
+    #|]}
+  assert_true(@pysal.parse_geojson(bad_unit) is Err(ParseError(1, _)))
+  assert_true(@pysal.parse_geojson(bad_crs) is Err(ParseError(1, _)))
+  assert_true(@pysal.parse_geojson(unclosed) is Err(ParseError(1, _)))
+  assert_true(@pysal.parse_geojson(mixed) is Err(ParseError(1, _)))
+}
+
+///|
+test "P0-5 parser hardening: parse_spatial_csv rejects # CRS directive and duplicate attribute headers" {
+  let bad_crs = "# CRS: EPSG:4326\nid,x,y,val\n1,0,0,1\n2,1,1,2\n"
+  let dup_col = "id,x,y,val,val\n1,0,0,1,2\n2,1,1,3,4\n"
+  assert_true(@pysal.parse_spatial_csv(bad_crs) is Err(ParseError(1, _)))
+  assert_true(@pysal.parse_spatial_csv(dup_col) is Err(ParseError(1, _)))
+}
+
+///|
+test "parse_geojson: MultiPolygon computes exact area-weighted centroid" {
+  // Part 1: 2x2 square at [0,2]x[0,2] (area=4, center=(1,1))
+  // Part 2: 1x1 square at [10,11]x[0,1] (area=1, center=(10.5,0.5))
+  // Area-weighted centroid = ((4*1 + 1*10.5)/5, (4*1 + 1*0.5)/5) = (2.9, 0.9)
+  let gj =
+    #|{"type":"FeatureCollection","coord_unit":"m","features":[
+    #|  {"type":"Feature","id":"MP1","properties":{"v":1.0},"geometry":{"type":"MultiPolygon","coordinates":[
+    #|    [[[0,0],[2,0],[2,2],[0,2],[0,0]]],
+    #|    [[[10,0],[11,0],[11,1],[10,1],[10,0]]]
+    #|  ]}}
+    #|]}
+  let ds = match @pysal.parse_geojson(gj) {
+    Ok(d) => d
+    Err(e) => fail(e.message())
+  }
+  assert_near(ds.points[0].x, 2.9, 1.0e-12, "MultiPolygon weighted cx")
+  assert_near(ds.points[0].y, 0.9, 1.0e-12, "MultiPolygon weighted cy")
+}
+
+///|
+test "weights_higher_order, weights_union, and weights_intersection exact graph algebra" {
+  let wr = match @pysal.grid_rook_weights(4, 4) {
+    Ok(w) => w
+    Err(e) => fail(e.message())
+  }
+  let wq = match @pysal.grid_queen_weights(4, 4) {
+    Ok(w) => w
+    Err(e) => fail(e.message())
+  }
+  let wr2 = match @pysal.weights_higher_order(wr, 2) {
+    Ok(w) => w
+    Err(e) => fail(e.message())
+  }
+  let wr12 = match @pysal.weights_higher_order(wr, 2, lower_order=true) {
+    Ok(w) => w
+    Err(e) => fail(e.message())
+  }
+  // Corner (0,0) in 4x4 Rook grid: 1-hop = {1, 4}; 2-hop = {2, 5, 8}
+  assert_eq(wr2.row_neighbors(0), [2, 5, 8])
+  assert_eq(wr12.row_neighbors(0), [1, 2, 4, 5, 8])
+  let wu = match @pysal.weights_union(wr, wq) {
+    Ok(w) => w
+    Err(e) => fail(e.message())
+  }
+  let wi = match @pysal.weights_intersection(wr, wq) {
+    Ok(w) => w
+    Err(e) => fail(e.message())
+  }
+  assert_eq(wu.nnz(), wq.nnz())
+  assert_eq(wi.nnz(), wr.nnz())
+  assert_true(@pysal.weights_higher_order(wr, 0) is Err(InvalidParameter(_)))
+}
+
+///|
+test "GAL and GWT codecs: exact round-trip including islands, UTF-16 BOM, and fail-closed errors" {
+  // 4-node graph where node 3 is an island
+  let w_orig = match
+    @pysal.SpatialWeights::from_adjacency(4, [[1, 2], [0], [0], []], [
+      [1.0, 1.0],
+      [1.0],
+      [1.0],
+      [],
+    ]) {
+    Ok(w) => w
+    Err(e) => fail(e.message())
+  }
+  let ids = ["Z0", "Z1", "Z2", "Z_ISLAND"]
+  let gal = match @pysal.to_gal(w_orig, ids~) {
+    Ok(s) => s
+    Err(e) => fail(e.message())
+  }
+  let (gal_ids, w_gal) = match
+    @pysal.parse_gal_bytes(utf16_bom_bytes(gal, true)) {
+    Ok(p) => p
+    Err(e) => fail(e.message())
+  }
+  assert_eq(gal_ids, ids)
+  assert_eq(w_gal.nnz(), w_orig.nnz())
+  assert_eq(w_gal.diagnostics().islands, [3])
+
+  let w_row = w_orig.transform_row_standardize()
+  let gwt = match @pysal.to_gwt(w_row, ids~) {
+    Ok(s) => s
+    Err(e) => fail(e.message())
+  }
+  let (_, w_gwt) = match @pysal.parse_gwt_bytes(utf16_bom_bytes(gwt, false)) {
+    Ok(p) => p
+    Err(e) => fail(e.message())
+  }
+  assert_eq(w_gwt.nnz(), w_row.nnz())
+  assert_near(w_gwt.weight_at(0, 1), 0.5, 1.0e-12, "GWT weight parity")
+
+  // Fail-closed malformed GAL & GWT
+  assert_true(
+    @pysal.parse_gal("0 2 bad id\nA 1\nUNKNOWN\nB 0\n\n")
+    is Err(ParseError(_, _)),
+  )
+  assert_true(
+    @pysal.parse_gal("0 2 bad id\nA 2\nB\nB 1\nA\n") is Err(ParseError(_, _)),
+  )
+  assert_true(
+    @pysal.parse_gwt("0 2 bad id\nA B -1.5\n") is Err(ParseError(_, _)),
+  )
+}
+
+///|
+test "moran_bivariate: equals univariate moran_global when x == y and detects cross-correlation" {
+  let ds = match @pysal.parse_spatial_csv(sample_urban_csv("km", 1.0)) {
+    Ok(d) => d
+    Err(e) => fail(e.message())
+  }
+  let crime = match ds.column("crime") {
+    Ok(v) => v
+    Err(e) => fail(e.message())
+  }
+  let income = match ds.column("income") {
+    Ok(v) => v
+    Err(e) => fail(e.message())
+  }
+  let w = match @pysal.grid_rook_weights(4, 4) {
+    Ok(w) => w.transform_row_standardize()
+    Err(e) => fail(e.message())
+  }
+  let uni = match @pysal.moran_global(crime, w, permutations=99, seed=7UL) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let bv_same = match
+    @pysal.moran_bivariate(crime, crime, w, permutations=99, seed=7UL) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  assert_near(bv_same.i_stat, uni.i_stat, 1.0e-14, "Moran_BV(y, y) == Moran(y)")
+  let bv_cross = match
+    @pysal.moran_bivariate(income, crime, w, permutations=199, seed=7UL) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  // Income and crime are strongly negatively associated spatially
+  assert_true(bv_cross.i_stat < -0.5 && bv_cross.p_sim <= 0.05)
+}
+
+///|
+test "sdm_ml: Spatial Durbin Model exact ML and LeSage-Pace spillover conservation" {
+  let ds = match @pysal.parse_spatial_csv(sample_urban_csv("km", 1.0)) {
+    Ok(d) => d
+    Err(e) => fail(e.message())
+  }
+  let crime = match ds.column("crime") {
+    Ok(v) => v
+    Err(e) => fail(e.message())
+  }
+  let income = match ds.column("income") {
+    Ok(v) => v
+    Err(e) => fail(e.message())
+  }
+  let housing = match ds.column("housing") {
+    Ok(v) => v
+    Err(e) => fail(e.message())
+  }
+  let w = match @pysal.grid_rook_weights(4, 4) {
+    Ok(w) => w.transform_row_standardize()
+    Err(e) => fail(e.message())
+  }
+  let sar = match
+    @pysal.sar_ml(crime, [income, housing], w, feature_names=[
+      "income", "housing",
+    ]) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let sdm = match
+    @pysal.sdm_ml(crime, [income, housing], w, feature_names=[
+      "income", "housing",
+    ]) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  assert_eq(sdm.k_x, 2)
+  assert_eq(sdm.beta.length(), 2)
+  assert_eq(sdm.theta.length(), 2)
+  assert_eq(sdm.impacts.length(), 2)
+  // SDM nests SAR so maximized log-likelihood must be >= SAR log-likelihood
+  assert_true(sdm.log_lik >= sar.log_lik - 1.0e-9)
+  for j = 0; j < sdm.impacts.length(); j = j + 1 {
+    let imp = sdm.impacts[j]
+    assert_near(
+      imp.direct + imp.indirect,
+      imp.total,
+      1.0e-12,
+      "SDM spillover sum",
+    )
+  }
+}
+
+///|
+test "export_enriched_geojson: exports valid FeatureCollection with LISA & Gi* and round-trips" {
+  let polys = make_4x4_polygons(1000.0)
+  let pts : Array[@pysal.Point2D] = Array::makei(16, fn(i) {
+    {
+      x: (i % 4).to_double() * 1000.0 + 500.0,
+      y: (i / 4).to_double() * 1000.0 + 500.0,
+    }
+  })
+  let y = Array::makei(16, fn(i) { 40.0 - (i % 4 + i / 4).to_double() * 5.0 })
+  let ds : @pysal.SpatialDataset = {
+    ids: Array::makei(16, fn(i) { "P" + i.to_string() }),
+    points: pts,
+    polygons: polys,
+    unit: Meters,
+    column_names: ["y"],
+    columns: Map([("y", y)]),
+  }
+  let w_b = match @pysal.queen_contiguity(polys) {
+    Ok(w) => w
+    Err(e) => fail(e.message())
+  }
+  let lisa = match
+    @pysal.moran_local(
+      y,
+      w_b.transform_row_standardize(),
+      permutations=99,
+      seed=1UL,
+    ) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let gstar = match @pysal.getis_ord_local(y, w_b, kind=GiStar) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let gj = match
+    @pysal.export_enriched_geojson(ds, lisa=Some(lisa), local_g=Some(gstar)) {
+    Ok(s) => s
+    Err(e) => fail(e.message())
+  }
+  assert_true(gj.contains("\"lisa_cluster\"") && gj.contains("\"g_cluster\""))
+  let reparsed = match @pysal.parse_geojson(gj) {
+    Ok(d) => d
+    Err(e) => fail(e.message())
+  }
+  assert_eq(reparsed.len(), 16)
+  assert_eq(reparsed.polygons.length(), 16)
+  let rep_li = match reparsed.column("local_i") {
+    Ok(v) => v
+    Err(e) => fail(e.message())
+  }
+  assert_near(rep_li[0], lisa.local_i[0], 1.0e-12, "enriched GeoJSON local_i")
+}
+
+///|
+test "P0-5 negative control 7: audit_esda rejects tampered moran.vi_rand" {
+  let ds = match @pysal.parse_spatial_csv(sample_urban_csv("km", 1.0)) {
+    Ok(d) => d
+    Err(e) => fail(e.message())
+  }
+  let y = match ds.column("crime") {
+    Ok(v) => v
+    Err(e) => fail(e.message())
+  }
+  let w = match @pysal.grid_rook_weights(4, 4) {
+    Ok(w) => w.transform_row_standardize()
+    Err(e) => fail(e.message())
+  }
+  let moran = match @pysal.moran_global(y, w, permutations=99, seed=1UL) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let lisa = match @pysal.moran_local(y, w, permutations=99, seed=1UL) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let bad_moran : @pysal.MoranResult = {
+    ..moran,
+    vi_rand: moran.vi_rand + 1.0e-4,
+  }
+  let cert = @pysal.audit_esda(y, w, bad_moran, lisa)
+  assert_false(cert.certified)
+}
+
+///|
+test "P0-5 negative control 8: audit_esda rejects tampered geary.vc_rand" {
+  let ds = match @pysal.parse_spatial_csv(sample_urban_csv("km", 1.0)) {
+    Ok(d) => d
+    Err(e) => fail(e.message())
+  }
+  let y = match ds.column("crime") {
+    Ok(v) => v
+    Err(e) => fail(e.message())
+  }
+  let w = match @pysal.grid_rook_weights(4, 4) {
+    Ok(w) => w.transform_row_standardize()
+    Err(e) => fail(e.message())
+  }
+  let moran = match @pysal.moran_global(y, w, permutations=99, seed=1UL) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let lisa = match @pysal.moran_local(y, w, permutations=99, seed=1UL) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let geary = match @pysal.geary_global(y, w, permutations=99, seed=1UL) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let bad_geary : @pysal.GearyResult = {
+    ..geary,
+    vc_rand: geary.vc_rand + 1.0e-4,
+  }
+  let cert = @pysal.audit_esda(y, w, moran, lisa, geary=Some(bad_geary))
+  assert_false(cert.certified)
+}
+
+///|
+test "P0-5 negative control 9: audit_spreg rejects paired-shifted SAR impacts (direct+indirect==total still holds)" {
+  let ds = match @pysal.parse_spatial_csv(sample_urban_csv("km", 1.0)) {
+    Ok(d) => d
+    Err(e) => fail(e.message())
+  }
+  let y = match ds.column("crime") {
+    Ok(v) => v
+    Err(e) => fail(e.message())
+  }
+  let inc = match ds.column("income") {
+    Ok(v) => v
+    Err(e) => fail(e.message())
+  }
+  let w = match @pysal.grid_rook_weights(4, 4) {
+    Ok(w) => w.transform_row_standardize()
+    Err(e) => fail(e.message())
+  }
+  let ols = match @pysal.ols_fit(y, [inc]) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let lm = match @pysal.ols_spatial_diagnostics(ols, [inc], w) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let sar = match @pysal.sar_ml(y, [inc], w) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let sem = match @pysal.sem_ml(y, [inc], w) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let bad_impacts = sar.impacts.copy()
+  let imp0 = bad_impacts[0]
+  bad_impacts[0] = {
+    ..imp0,
+    direct: imp0.direct + 0.1,
+    total: imp0.total + 0.1,
+  }
+  let bad_sar : @pysal.SarResult = { ..sar, impacts: bad_impacts, }
+  let cert = @pysal.audit_spreg(y, [inc], w, ols, lm, bad_sar, sem)
+  assert_false(cert.certified)
+}
+
+///|
+test "P0-5 negative control 10: audit_spreg analytical score catches 1e-4 SAR rho micro-tamper" {
+  let ds = match @pysal.parse_spatial_csv(sample_urban_csv("km", 1.0)) {
+    Ok(d) => d
+    Err(e) => fail(e.message())
+  }
+  let y = match ds.column("crime") {
+    Ok(v) => v
+    Err(e) => fail(e.message())
+  }
+  let inc = match ds.column("income") {
+    Ok(v) => v
+    Err(e) => fail(e.message())
+  }
+  let w = match @pysal.grid_rook_weights(4, 4) {
+    Ok(w) => w.transform_row_standardize()
+    Err(e) => fail(e.message())
+  }
+  let ols = match @pysal.ols_fit(y, [inc]) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let lm = match @pysal.ols_spatial_diagnostics(ols, [inc], w) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let sar = match @pysal.sar_ml(y, [inc], w) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let sem = match @pysal.sem_ml(y, [inc], w) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let bad_sar : @pysal.SarResult = { ..sar, rho: sar.rho + 1.0e-4, }
+  let cert = @pysal.audit_spreg(y, [inc], w, ols, lm, bad_sar, sem)
+  assert_false(cert.certified)
+}
+
+///|
+test "P0-5 negative controls 11 & 12: audit_gwr certifies valid fit and rejects beta / AICc tamper" {
+  let pts : Array[@pysal.Point2D] = []
+  let x1 : Array[Double] = []
+  let y : Array[Double] = []
+  for r = 0; r < 5; r = r + 1 {
+    for c = 0; c < 5; c = c + 1 {
+      let idx = r * 5 + c
+      pts.push({ x: c.to_double() * 1000.0, y: r.to_double() * 1000.0, })
+      let xv = ((idx * 5 + 2) % 9).to_double() - 4.0
+      x1.push(xv)
+      y.push(5.0 + (-2.0 + c.to_double()) * xv)
+    }
+  }
+  let gwr = match
+    @pysal.gwr_fit(y, [x1], pts, 2500.0, kernel=Gaussian, mode=FixedDistance) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let ok_cert = @pysal.audit_gwr(y, [x1], pts, gwr)
+  assert_true(ok_cert.certified)
+  // Negative control 11: tamper local beta
+  let bad_betas = gwr.local_betas.copy()
+  let b0 = bad_betas[0].copy()
+  b0[1] = b0[1] + 1.0e-3
+  bad_betas[0] = b0
+  let bad_gwr1 : @pysal.GwrResult = { ..gwr, local_betas: bad_betas, }
+  assert_false(@pysal.audit_gwr(y, [x1], pts, bad_gwr1).certified)
+  // Negative control 12: tamper AICc
+  let bad_gwr2 : @pysal.GwrResult = { ..gwr, aicc: gwr.aicc + 1.0e-3, }
+  assert_false(@pysal.audit_gwr(y, [x1], pts, bad_gwr2).certified)
+}

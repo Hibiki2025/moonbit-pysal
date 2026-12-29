@@ -8,18 +8,20 @@ Clean-room, pure MoonBit implementation of the core **PySAL** (`libpysal`, `esda
 
 ## Key Capabilities
 
-### 1. Spatial Weights Engine (`weights.mbt`)
+### 1. Spatial Weights Engine (`weights.mbt`, `weights_io.mbt`)
 - **Sparse CSR `SpatialWeights`** (abstract invariant-enforced type with sorted rows, symmetry & island diagnostics, exact sparse spatial lag $W y$, and Cliff-Ord weight invariants $S_0, S_1, S_2$).
 - **Builders**:
   - **Polygon `Queen` & `Rook` contiguity** directly from GeoJSON polygon linear rings (vertex/boundary sharing for Queen; exact positive-length collinear edge overlap for Rook, including T-junctions);
   - **Grid `Queen` & `Rook` contiguity** (`grid_queen_weights`, `grid_rook_weights`);
   - **$k$-Nearest Neighbors** (`knn_weights`) with deterministic ascending-index tie-breaking;
   - **Distance-Band** (`distance_band_weights`) supporting binary and inverse-distance power $d^{-\alpha}$;
-  - **Adaptive Gaussian & Bisquare Kernel** weights (`adaptive_kernel_weights`).
+  - **Adaptive Gaussian & Bisquare Kernel** weights (`adaptive_kernel_weights`);
+  - **Higher-Order Contiguity & Weight Set Algebra** (`weights_higher_order` exact BFS $k$-hop lag, `weights_union`, `weights_intersection`);
+  - **PySAL / GeoDa `.gal` & `.gwt` Codecs** (`parse_gal`/`to_gal`, `parse_gwt`/`to_gwt`, and strict `Bytes` entry points) interoperable with `libpysal.io.open`.
 - **Standardization Transforms**: Binary (`"B"`), Row-Standardized (`"R"`), Tiefelsdorf Variance-Stabilizing (`"V"`, preserving $S_0 = n$), and Spectral-Radius normalization (`"S"`).
 
 ### 2. Exploratory Spatial Data Analysis (`esda.mbt`)
-- **Global Moran's $I$** (`moran_global`): Exact $I$, expectation $E[I] = -1/(n-1)$, exact Normal (`VI_norm`) and Randomization (`VI_rand`) analytical variances, $z$-scores, exact `erfc` two-sided $p$-values, and deterministic SplitMix64 Monte Carlo permutation pseudo-$p$.
+- **Global Moran's $I$** (`moran_global`) & **Bivariate Moran's $I$** (`moran_bivariate`, `esda.Moran_BV`): Exact $I$, expectation $E[I] = -1/(n-1)$, exact Normal (`VI_norm`) and Randomization (`VI_rand`) analytical variances, $z$-scores, exact `erfc` two-sided $p$-values, and deterministic SplitMix64 Monte Carlo permutation pseudo-$p$.
 - **Local Moran's $I_i$ / LISA** (`moran_local`): Per-region $I_i$, conditional permutation pseudo-$p_i$, `HH / LL / HL / LH / NS` significant cluster classification, and exact algebraic identity $\frac{1}{S_0}\sum_i I_i = I_{\text{global}}$ (i.e. $\text{mean}(I_i) = I_{\text{global}}$ under island-free row-standardized weights).
 - **Global Geary's $C$** (`geary_global`): Exact $C$, Normal & Randomization variances, $z$-scores, and permutation $p$.
 - **Getis-Ord General $G$ & Local $G_i / G_i^*$** (`getis_ord_general_g`, `getis_ord_local`): Analytical variance for General $G$ and Ord-Getis local hotspot/coldspot $z$-scores & $p$-values (invariant between `"B"` and `"R"` uniform weights for $G_i^*$).
@@ -32,14 +34,15 @@ Clean-room, pure MoonBit implementation of the core **PySAL** (`libpysal`, `esda
 
 ### 4. Spatial Econometric Regression (`spreg.mbt`)
 - **OLS + Spatial Specification Diagnostics** (`ols_fit`, `ols_spatial_diagnostics`): Numerically stable Householder QR OLS, Cliff-Ord Moran's $I$ of OLS residuals (`Moran_Res`), and Anselin et al. (1996) **`LM-Error`, `LM-Lag`, `RLM-Error`, `RLM-Lag`, and `SARMA`** specification tests.
-- **Spatial Lag Model (`SAR`: $y = \rho W y + X\beta + \varepsilon$)** (`sar_ml`): Exact concentrated Maximum Likelihood using Hessenberg + Francis double-shift QR eigenvalues for exact feasible domain $(1/\lambda_{\min}, 1/\lambda_{\max})$, exact LU partial-pivoting $\ln|I - \rho W|$, Brent 1D optimization (`tol = 1e-12`), exact Anselin (1988) Fisher Information standard errors, and **LeSage & Pace (2009) Average Direct, Indirect (Spillover), and Total impacts**.
-- **Spatial Error Model (`SEM`: $y = X\beta + u,\; u = \lambda W u + \varepsilon$)** (`sem_ml`): Exact concentrated ML with spatially filtered GLS $\hat{\beta}(\lambda)$, exact $\ln|I - \lambda W|$, Brent 1D optimization, and exact Fisher Information SEs.
+- **Spatial Lag Model (`SAR`: $y = \rho W y + X\beta + \varepsilon$)** (`sar_ml`): Exact concentrated Maximum Likelihood using Hessenberg + Francis double-shift QR eigenvalues for exact feasible domain $(1/\lambda_{\min}, 1/\lambda_{\max})$, exact LU partial-pivoting $\ln|I - \rho W|$, Brent minimization polished to **machine precision (`1.11e-16`) via exact analytical score root-finding** $\ell_c'(\rho)=0$ (`brent_root`), exact Anselin (1988) Fisher Information standard errors, and **LeSage & Pace (2009) Average Direct, Indirect (Spillover), and Total impacts**.
+- **Spatial Error Model (`SEM`: $y = X\beta + u,\; u = \lambda W u + \varepsilon$)** (`sem_ml`): Exact concentrated ML with spatially filtered GLS $\hat{\beta}(\lambda)$, exact $\ln|I - \lambda W|$, analytical score-root polishing (`1.11e-16`), and exact Fisher Information SEs.
+- **Spatial Durbin Model (`SDM`: $y = \rho W y + \alpha + X\beta + W X \theta + \varepsilon$)** (`sdm_ml`): Exact score-refined ML (`5.55e-16`) with exact LeSage & Pace (2009) impacts $S_k(W) = (I - \rho W)^{-1}(I\beta_k + W\theta_k)$.
 - **Geographically Weighted Regression (`GWR`)** (`gwr_fit`, `gwr_select_bandwidth`): Fixed-distance and Adaptive-KNN Gaussian & Bisquare kernels, golden-section optimal **AICc** bandwidth selection, hat-matrix effective degrees of freedom $\text{tr}(S)$ and $\text{tr}(S^T S)$, local $\hat{\beta}_i$, and local $R^2_i$.
 
 ### 5. Fail-Closed I/O, Audit Certificates & Offline Visualization
 - **Strict Pure-MoonBit Bytes Decoder** (`text_decode.mbt`): Supports UTF-8, UTF-8 BOM, UTF-16 LE BOM, and UTF-16 BE BOM; enforces `MAX_INPUT_BYTES = 16 MiB`; rejects invalid/overlong UTF-8, surrogates in UTF-8, truncated/lone-surrogate UTF-16, and NUL bytes.
-- **Fail-Closed CSV & GeoJSON Parser** (`parser.mbt`): Parses `# COORD_UNIT: m | km | ft` (CSV) and `"coord_unit": "m" | "km" | "ft"` (GeoJSON `Point`, `Polygon`, `MultiPolygon`), canonicalizing coordinates to meters while rejecting unrecognized semantic directives and malformed numbers with 1-based line numbers.
-- **Independent Audit Certificates** (`audit.mbt`): `audit_esda` and `audit_spreg` independently recompute weight invariants, LISA-to-Global identities, OLS/SAR/SEM residual orthogonality, Anselin SARMA duality, LeSage-Pace spillover conservation, and first-order ML optimality $|\partial \ell_c / \partial \rho| \approx 0$ (verified by 6 P0-5 tamper-detection negative-control tests).
+- **Fail-Closed CSV, GeoJSON & `.gal`/`.gwt` Codecs** (`parser.mbt`, `weights_io.mbt`): Parses `# COORD_UNIT: m | km | ft` (CSV) and `"coord_unit": "m" | "km" | "ft"` (GeoJSON `Point`, `Polygon`, `MultiPolygon` with area-weighted centroid and RFC 7946 ring closure), canonicalizing coordinates to meters while rejecting unrecognized semantic directives (`# CRS:`, `# SCALE:`, GeoJSON `"unit"`/`"crs"`), duplicate columns, mixed geometry types, and malformed numbers with 1-based line numbers; `export_enriched_geojson` exports LISA/Getis-Ord results directly for web GIS maps.
+- **Independent Audit Certificates** (`audit.mbt`): `audit_esda`, `audit_spreg`, and `audit_gwr` independently recompute all 4 weight transforms, Normal + Randomization variances, LISA-to-Global identities, OLS/SAR/SEM/GWR residual orthogonality, Anselin SARMA duality, exact $(I - \hat{\rho} W)^{-1}$ LeSage-Pace impacts, and exact analytical ML score $|\ell_c'(\hat{\rho})| \le 10^{-6}$ (verified by **12 P0-5 tamper-detection negative-control tests**).
 - **Offline Visualization** (`svg.mbt`, `report.mbt`): Self-contained 3-panel SVG (Moran scatterplot with slope $= I$, 2D LISA polygon choropleth / bubble map, and Ripley $L(r)-r$ envelope plot) and offline HTML5 analytics dashboard.
 
 ---
@@ -52,20 +55,21 @@ moonbit-pysal/
 ├── types.mbt                                  # Public structs, enums, PysalError
 ├── text_decode.mbt                            # Pure-MoonBit strict UTF-8 / UTF-16 LE/BE bytes decoder (16 MiB cap)
 ├── linalg.mbt                                 # SplitMix64, erfc, betainc, LU, Householder QR, Francis QR eigenvalues, Brent/Golden-section
-├── weights.mbt                                # Sparse CSR SpatialWeights, Polygon/Grid Queen & Rook, KNN, Distance-Band, Adaptive Kernel
-├── esda.mbt                                   # Global Moran's I, Local LISA, Geary's C, Getis-Ord G/Gi*, Binary Join Counts
+├── weights.mbt                                # Sparse CSR SpatialWeights, Polygon/Grid Queen & Rook, KNN, Distance-Band, Kernel, Higher-Order & Set Algebra
+├── weights_io.mbt                             # Fail-closed PySAL/GeoDa .gal/.gwt codecs & enriched GeoJSON exporter
+├── esda.mbt                                   # Global/Bivariate Moran's I, Local LISA, Geary's C, Getis-Ord G/Gi*, Binary Join Counts
 ├── point_pattern.mbt                          # Ripley's K/L (None/Border/Isotropic), G-function, Clark-Evans R, 2D Gaussian KDE
-├── spreg.mbt                                  # OLS + LM/RLM/SARMA, exact ML SAR & SEM, GWR + AICc selector
+├── spreg.mbt                                  # OLS + LM/RLM/SARMA, exact score-refined ML SAR, SEM & SDM, GWR + AICc selector
 ├── parser.mbt                                 # Fail-closed CSV & GeoJSON FeatureCollection parser with unit canonicalization
-├── audit.mbt                                  # Independent audit_esda & audit_spreg certificates
+├── audit.mbt                                  # Independent audit_esda, audit_spreg & audit_gwr certificates
 ├── svg.mbt / report.mbt                       # Offline SVG renderer, HTML5 dashboard, JSON serializers
-├── pysal_test.mbt                             # 66 unit, integration, invariance & 6 P0-5 tamper-detection tests
-├── README.mbt.md                              # 6 executable `mbt check` API doc-tests
+├── pysal_test.mbt                             # 79 unit, integration, invariance & 12 P0-5 tamper-detection tests
+├── README.mbt.md                              # 8 executable `mbt check` API doc-tests
 ├── js/                                        # MoonBit foreign_library CJS exports (`#export_name`)
 ├── cmd/                                       # 4 runnable 3-backend executables (main, audit_suite, render_svg, render_html)
 ├── examples/                                  # 7 original spatial fixtures + standalone `public_consumer/`
-├── tools/                                     # Zero-dep `pysal.cjs` CLI, 38 CLI contract tests, 9-mutant package gate, Release benchmark
-├── verification/                              # Offline Python NumPy/SciPy oracle (55 checks) & optional PySAL verifier
+├── tools/                                     # Zero-dep `pysal.cjs` CLI, 42 CLI contract tests, 9-mutant package gate, Release benchmark
+├── verification/                              # Offline Python NumPy/SciPy oracle (67 checks) & LIVE upstream PySAL verifier (23 checks)
 └── .github/workflows/ci.yml                   # Complete 11-step CI workflow
 ```
 
@@ -84,7 +88,7 @@ python3 tools/check-moonc-version.py
 moon fmt --check
 moon check --target all --deny-warn
 
-# 2. Run all 72 MoonBit tests (66 unit/P0-5 + 6 README.mbt.md doc-tests) across all 3 backends
+# 2. Run all 87 MoonBit tests (79 unit/P0-5 + 8 README.mbt.md doc-tests) across all 3 backends
 moon test --target js --deny-warn
 moon test --target wasm-gc --deny-warn
 moon test --target native --deny-warn
@@ -96,10 +100,11 @@ moon build --target native --release --deny-warn
 
 # 4. Run showcase, SVG/HTML renderers, and independent verification gates
 moon run cmd/main --target wasm-gc
-python3 tools/ci-consumers.py          # 38 CLI subprocess contract tests
+python3 tools/ci-consumers.py          # 42 CLI subprocess contract tests
 python3 tools/ci-public-consumer.py    # Standalone external consumer (js/wasm-gc/native)
 python3 tools/ci-package.py            # Real moon package ZIP + 9/9 adversarial mutants
-python3 verification/verify_oracle.py  # 55-check NumPy/SciPy oracle + 3-backend parity
+python3 verification/verify_oracle.py  # 67-check NumPy/SciPy oracle + 3-backend parity
+python3 verification/verify_pysal.py   # 23-check LIVE upstream PySAL (libpysal/esda/spreg) verifier
 python3 tools/bench_perf.py            # 5-run median Release benchmark
 ```
 
@@ -107,7 +112,7 @@ python3 tools/bench_perf.py            # 5-run median Release benchmark
 
 ## MoonBit Library API Examples
 
-All 6 executable doc-tests live in [`README.mbt.md`](README.mbt.md) and run under `moon test --deny-warn`.
+All 8 executable doc-tests live in [`README.mbt.md`](README.mbt.md) and run under `moon test --deny-warn`.
 
 ### Global Moran's I, Local LISA & Audit Certificate
 
@@ -227,34 +232,35 @@ Every JSON subcommand returns `"schema_version": "pysal-cli/1.0"` with determini
 
 ## Verified Accuracy & Release Performance
 
-Full numerical validation details and all 55 oracle checks are documented in [`VALIDATION.md`](VALIDATION.md).
+Full numerical validation details, all 67 NumPy/SciPy oracle checks, and 23 live upstream PySAL (`libpysal`/`esda`/`spreg`) checks are documented in [`VALIDATION.md`](VALIDATION.md).
 
 ### Key Oracle Parity Highlights (`verification/verify_oracle.py`)
 
 | Statistical Model / Invariant | MoonBit Result | Max Abs Drift vs NumPy/SciPy |
 |---|---:|---:|
-| Coordinate Unit Invariance (`columbus_49.csv` `km` vs `m`) | exact parity | `0.000e+00` |
+| Coordinate Unit Invariance (`columbus_49.csv` `km` vs `m` & `ft`) | exact parity | `0.000e+00` |
 | 3-Backend Parity (`js` vs `wasm-gc` vs `native`, all 7 fixtures) | bit-identical | `0.000e+00` |
-| Global Moran's $I$ + $V_N[I], V_R[I]$ (`columbus_49.csv`) | `0.8687468569` | `4.441e-16` |
+| Global & Bivariate Moran's $I$ + $V_N[I], V_R[I]$ (`columbus_49.csv`) | `I=0.8687`, `I_BV=-0.8180` | `4.441e-16` |
 | Local LISA (49 zones) & $\frac{1}{n}\sum I_i = I_{\text{global}}$ | `HH=11, LL=12` | `1.332e-15` |
 | Global Geary's $C$ + $V_N[C], V_R[C]$ | `0.1219837780` | `8.327e-17` |
 | Getis-Ord General $G$ & Local $G_i^*$ (49 + 36 zones) | `9 Hot / 8 Cold` | `1.599e-14` |
 | Binary Join Counts (`BB`, `WW`, `BW`, analytical $z$) | exact identity | `0.000e+00` |
 | Ripley Isotropic $K(r), L(r)-r$ & Clark-Evans $R$ | `R=0.269 vs 1.871` | `5.551e-17` |
 | OLS + Moran_Res + Anselin `LM/RLM/SARMA` | `LM-Lag=29.785` | `2.665e-11` |
-| Exact ML SAR (`rho`, `log_lik`, spillovers) | `rho=0.6366, logL=-108.64` | `1.421e-14` (`log_lik`) / `5.684e-09` (`rho`) |
-| Exact ML SEM (`lambda`, `log_lik`) | `lam=0.9346, logL=-116.14` | `1.421e-14` (`log_lik`) / `1.723e-11` (`lam`) |
-| Fixed Gaussian GWR (`tr(S)`, `AICc`, 49×3 local $\hat{\beta}_i$) | `R²=0.966 vs OLS 0.283` | `5.684e-14` |
+| Exact Score-Refined ML SAR (`rho`, `beta`, `log_lik`, spillovers) | `rho=0.6366, logL=-108.64` | `1.110e-16` (`rho`) / `1.421e-14` (`beta`) |
+| Exact Score-Refined ML SEM (`lambda`, `beta`, `log_lik`) | `lam=0.9346, logL=-116.14` | `1.110e-16` (`lam`) / `4.263e-14` (`beta`) |
+| Exact Score-Refined ML SDM (`rho`, `beta`, `theta`, spillovers) | exact nested ML | `5.551e-16` (`rho`) / `1.776e-15` (`impacts`) |
+| Fixed Gaussian GWR (`tr(S)`, `AICc`, 49×3 local $\hat{\beta}_i$) + `audit_gwr` | `R²=0.966 vs OLS 0.283` | `5.684e-14` |
 
 ### 5-Run Median Release Benchmarks (`tools/bench_perf.py`)
 
-Workload: full 7-fixture `cmd/audit_suite` pipeline (999 SplitMix64 permutations, Francis QR eigenvalues, LU log-det SAR & SEM ML, polygon Rook/Queen, isotropic Ripley $K/L$, and AICc GWR).
+Workload: full 7-fixture `cmd/audit_suite` pipeline (999 SplitMix64 permutations, Francis QR eigenvalues, score-refined LU log-det SAR/SEM/SDM ML, polygon Rook/Queen + higher-order/set algebra + `.gal`/`.gwt` round-trip, isotropic Ripley $K/L$, and AICc GWR + `audit_gwr`).
 
 | Target | 5-Run Median | Min | Max | Artifact Size |
 |---|---:|---:|---:|---:|
-| **Native** | **56.87 ms** | 55.29 ms | 58.91 ms | 591,872 B |
-| **Wasm-GC** | **92.93 ms** | 92.50 ms | 95.22 ms | 278,922 B |
-| **JavaScript** | **267.69 ms** | 263.79 ms | 269.58 ms | 814,401 B |
+| **Native** | **81.98 ms** | 70.84 ms | 87.85 ms | 667,648 B |
+| **Wasm-GC** | **142.26 ms** | 137.99 ms | 144.58 ms | 317,293 B |
+| **JavaScript** | **407.15 ms** | 374.82 ms | 420.05 ms | 964,768 B |
 
 ---
 

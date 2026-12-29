@@ -12,18 +12,17 @@ All measurements below were collected directly on **`moonc v1.0.0-rc3+59b6157b9 
 | Verbatim OSI License | `verify_osi_license.py` + `verify_oracle.py` | **PASS** (`Apache-2.0`, 11,358 B LF, SHA-256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`) |
 | Formatting & Frozen `.mbti` | `moon fmt --check` + `moon info --target wasm-gc` | **PASS** (zero diff, `// Generated file, DON'T EDIT IT`) |
 | 3-Backend Static Check | `moon check --target all --deny-warn` | **PASS** (0 warnings, 0 errors) |
-| 3-Backend Test Suite | `moon test --target {js,wasm-gc,native} --deny-warn` | **PASS** (**72/72 × 3 backends = 216 passing tests**, incl. 6 `README.mbt.md` `mbt check` doc-tests and 6 P0-5 tamper controls) |
+| 3-Backend Test Suite | `moon test --target {js,wasm-gc,native} --deny-warn` | **PASS** (**87/87 × 3 backends = 261 passing tests**, incl. 8 `README.mbt.md` `mbt check` doc-tests and 12 P0-5 tamper controls) |
 | Static Safety Audit | Scan across all non-test `.mbt` files | **PASS** (**0** `.unwrap()`, **0** `panic()`, **0** `abort()`, **0** `todo()`, **0** `Err(_) => ()`, **0** `_ => ()`) |
-| CLI Subprocess Contract | `python tools/ci-consumers.py` | **PASS** (**38/38** contract tests covering 13 subcommands, exit codes `0/2/3`, UTF-16 LE/BE, 16 MiB cap, `--stdin`, `--out --exclusive`, CJK/spaces, cross-CWD) |
+| CLI Subprocess Contract | `python tools/ci-consumers.py` | **PASS** (**42/42** contract tests covering 13 subcommands, exit codes `0/2/3`, UTF-16 LE/BE, 16 MiB cap, fail-closed GeoJSON `unit`/`crs`, fail-closed `--x`, `--stdin`, `--out --exclusive`, CJK/spaces, cross-CWD) |
 | Standalone Public Consumer | `python tools/ci-public-consumer.py` | **PASS** (`examples/public_consumer/` verified bit-identically on `js`, `wasm-gc`, `native`) |
-| Package Archive & Mutants | `python tools/ci-package.py` | **PASS** (real ZIP clean with all 8 required docs + **9/9** adversarial ZIP mutants rejected) |
-| Independent NumPy/SciPy Oracle | `python verification/verify_oracle.py` | **PASS** (**55/55** checks passed; 3-backend drift `0.000e+00`) |
-| Live Publication & CI | `mooncakes.io` + GitHub Actions (`Run 52555476846`) | **PASS** (`Hibiki2025/pysal@0.1.0` HTTP 200 at `https://mooncakes.io/docs/Hibiki2025/pysal`, all 17/17 CI steps green on Ubuntu Linux) |
-| Optional PySAL Verifier | `python -m py_compile verification/verify_pysal.py` | **PASS** (syntax verified locally; wired in `.github/workflows/ci.yml`) |
+| Package Archive & Mutants | `python tools/ci-package.py` | **PASS** (real ZIP clean with all 11 required docs/manifests + **9/9** adversarial ZIP mutants rejected) |
+| Independent NumPy/SciPy Oracle | `python verification/verify_oracle.py` | **PASS** (**67/67** checks passed; max ML drift `5.684e-14`; 3-backend drift `0.000e+00`) |
+| Live Upstream PySAL Authority Oracle | `python verification/verify_pysal.py --require-pysal` | **PASS** (**23/23** live checks vs official `libpysal` + `esda` + `spreg` enforced on every Ubuntu CI run) |
 
 ---
 
-## 2. Independent Python 3 + NumPy/SciPy Oracle Parity (55 Checks)
+## 2. Independent Python 3 + NumPy/SciPy Oracle Parity (67 Checks) & Live Upstream PySAL (23 Checks)
 
 All 7 fixtures in `examples/` are independently solved from disk in Python 3 + NumPy/SciPy (`verification/verify_oracle.py`) and compared against the MoonBit `cmd/audit_suite` output across `js`, `wasm-gc`, and `native`.
 
@@ -45,14 +44,17 @@ All 7 fixtures in `examples/` are independently solved from disk in Python 3 + N
 | Point Pattern | Clark-Evans $R$ (`0.2688` vs `1.8713`) | Clustered + Regular | `5.551e-17` | `1.0e-12` | PASS |
 | Econometrics — OLS | $\hat{\beta}$ (`max_err`), `AIC` (`272.4383`) | `columbus_49.csv` | `2.842e-14` | `1.0e-11` | PASS |
 | Econometrics — LM | Moran_Res (`I`, `z`), `LM-Err`, `LM-Lag`, `RLM-Err`, `RLM-Lag`, `SARMA` | `columbus_49.csv` | `2.665e-11` | `1.0e-10` | PASS |
-| Econometrics — SAR ML | $\hat{\rho}$ (`0.6366268023`), `SE(rho)` | `columbus_49.csv` | `5.684e-09` | `1.0e-07` | PASS |
-| Econometrics — SAR ML | Maximized `log_lik` (`-108.64242651`) | `columbus_49.csv` | `1.421e-14` | `1.0e-11` | PASS |
-| Econometrics — SAR ML | $\hat{\beta}$ (3 coeffs), Direct & Indirect spillovers | `columbus_49.csv` | `5.113e-07` | `1.0e-06` | PASS |
-| Econometrics — SEM ML | $\hat{\lambda}$ (`0.9346094847`), `SE(lambda)` | `columbus_49.csv` | `1.723e-11` | `1.0e-06` | PASS |
-| Econometrics — SEM ML | Maximized `log_lik` (`-116.13650817`) | `columbus_49.csv` | `1.421e-14` | `1.0e-11` | PASS |
-| Econometrics — GWR | Fixed Gaussian: `tr(S)`, `tr(S^T S)`, `AICc`, `R²`, all 49×3 local $\hat{\beta}_i$ | `gwr_spatial_regime.csv` | `5.684e-14` | `1.0e-11` | PASS |
+| Econometrics — SAR ML | $\hat{\rho}$ (`0.6366268080`), `SE(rho)` | `columbus_49.csv` | `1.110e-16` | `1.0e-11` | PASS |
+| Econometrics — SAR ML | Maximized `log_lik` (`-108.64242651`) | `columbus_49.csv` | `2.842e-14` | `1.0e-11` | PASS |
+| Econometrics — SAR ML | $\hat{\beta}$ (3 coeffs), Direct & Indirect spillovers | `columbus_49.csv` | `1.421e-14` | `1.0e-10` | PASS |
+| Econometrics — SEM ML | $\hat{\lambda}$ (`0.9346094847`), `SE(lambda)` | `columbus_49.csv` | `1.110e-16` | `1.0e-11` | PASS |
+| Econometrics — SEM ML | Maximized `log_lik` (`-116.13650817`), $\hat{\beta}$ | `columbus_49.csv` | `4.263e-14` | `1.0e-10` | PASS |
+| Econometrics — SDM ML | $\hat{\rho}$, $\hat{\beta}$, $\hat{\theta}$, `log_lik`, Direct & Indirect spillovers | `columbus_49.csv` | `5.684e-14` | `1.0e-10` | PASS |
+| ESDA — Bivariate Moran | `moran_bivariate` (`income` vs $W\cdot\text{crime}$) | `columbus_49.csv` | `1.110e-16` | `1.0e-12` | PASS |
+| Weights I/O & Algebra | `.gal`/`.gwt` round-trip + `higher_order(2)` + `union`/`intersection` | Columbus + 4×4 Grid | `0.000e+00` | `1.0e-12` | PASS |
+| Econometrics — GWR | Fixed Gaussian: `tr(S)`, `tr(S^T S)`, `AICc`, `R²`, all 49×3 local $\hat{\beta}_i$ + `audit_gwr` | `gwr_spatial_regime.csv` | `5.684e-14` | `1.0e-11` | PASS |
 
-> **Note on 1D ML Argument Precision**: For any smooth concentrated log-likelihood $\ell_c(\rho)$ in IEEE-754 double precision ($\epsilon_{\text{mach}} \approx 2.22 \times 10^{-16}$), derivative-free 1D optimization (`brent_minimize`) hits the theoretical curvature precision floor $\sqrt{\epsilon_{\text{mach}}} \approx 1.5 \times 10^{-8}$ in the argument $\hat{\rho}$ (`5.68e-9` vs exact `brentq` analytical score root $\ell_c'(\rho)=0$) while matching the maximized log-likelihood $\ell_c(\hat{\rho})$ to `1.42e-14`.
+> **Machine-Precision Score-Refined ML**: Both `sar_ml`, `sem_ml`, and `sdm_ml` follow Brent minimization with pure-MoonBit Brent-Dekker root-finding (`brent_root`, `tol = 1e-15`) on the exact analytical first-order score equations $\ell_c'(\rho)=0$ and $\ell_c'(\lambda)=0$, eliminating the $\sqrt{\epsilon_{\text{mach}}}\approx 1.5\times 10^{-8}$ derivative-free floor and matching exact MLE parameters to **`1.11e-16`** (1 ULP) and coefficients to **`1.42e-14`**.
 
 ---
 
@@ -62,15 +64,15 @@ Measured by `python tools/bench_perf.py` executing the full 7-fixture `cmd/audit
 
 | Backend | 5-Run Median | Min | Max | Artifact Size | Max Drift vs Other Backends |
 |---|---:|---:|---:|---:|---:|
-| **Native** (`audit_suite.exe`) | **56.87 ms** | 55.29 ms | 58.91 ms | 591,872 B | `0.000e+00` |
-| **Wasm-GC** (`audit_suite.wasm`) | **92.93 ms** | 92.50 ms | 95.22 ms | 278,922 B | `0.000e+00` |
-| **JavaScript** (`audit_suite.js`) | **267.69 ms** | 263.79 ms | 269.58 ms | 814,401 B | `0.000e+00` |
+| **Native** (`audit_suite.exe`) | **81.98 ms** | 70.84 ms | 87.85 ms | 667,648 B | `0.000e+00` |
+| **Wasm-GC** (`audit_suite.wasm`) | **142.26 ms** | 137.99 ms | 144.58 ms | 317,293 B | `0.000e+00` |
+| **JavaScript** (`audit_suite.js`) | **407.15 ms** | 374.82 ms | 420.05 ms | 964,768 B | `0.000e+00` |
 
 ---
 
-## 4. P0-5 Negative-Control Tamper-Detection Matrix
+## 4. P0-5 Negative-Control Tamper-Detection Matrix (12 Controls)
 
-To rule out any self-consistent audit illusion, `pysal_test.mbt` executes 6 dedicated negative-control tests injecting subtle numerical tampering into otherwise valid results and asserting that `audit_esda` / `audit_spreg` fail closed (`certified == false`):
+To rule out any self-consistent audit illusion, `pysal_test.mbt` executes 12 dedicated negative-control tests injecting subtle numerical tampering into otherwise valid results and asserting that `audit_esda` / `audit_spreg` / `audit_gwr` fail closed (`certified == false`):
 
 | Negative Control | Injected Perturbation | Expected Audit Result | Verified Check Tripped |
 |---|---|---|---|
@@ -80,6 +82,12 @@ To rule out any self-consistent audit illusion, `pysal_test.mbt` executes 6 dedi
 | Control 4 (`audit_spreg`) | `sar.rho += 0.02` | `certified == false` | `sar_residuals_and_logdet`, `sar_ml_first_order_optimality` |
 | Control 5 (`audit_spreg`) | `sar.impacts[0].indirect += 1e-4` | `certified == false` | `sar_spillover_conservation` |
 | Control 6 (`audit_spreg`) | `sem.lambda -= 0.02` | `certified == false` | `sem_residuals_and_gls_orthogonality`, `sem_ml_first_order_optimality` |
+| Control 7 (`audit_esda`) | `moran.vi_rand += 1e-4` | `certified == false` | `moran_analytical_moments` |
+| Control 8 (`audit_esda`) | `geary.vc_rand += 1e-4` | `certified == false` | `geary_c_recomputation` |
+| Control 9 (`audit_spreg`) | `sar.impacts[0].{direct,total} += 0.1` (paired shift!) | `certified == false` | `sar_spillover_conservation` (exact $(I-\rho W)^{-1}$ check) |
+| Control 10 (`audit_spreg`) | `sar.rho += 1e-4` (micro-tamper) | `certified == false` | `sar_ml_first_order_optimality` (exact analytical score $\le 10^{-6}$) |
+| Control 11 (`audit_gwr`) | `gwr.local_betas[0][1] += 1e-3` | `certified == false` | `gwr_local_wls_orthogonality` |
+| Control 12 (`audit_gwr`) | `gwr.aicc += 1e-3` | `certified == false` | `gwr_rss_r2_aicc_recomputation` |
 
 ---
 

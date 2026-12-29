@@ -1,6 +1,6 @@
 # Data Provenance, Clean-Room Isolation & Reference Sources (`SOURCES.md`)
 
-`moonbit-pysal` (`Hibiki2025/pysal@0.1.0`) is an original, clean-room pure MoonBit implementation licensed under the verbatim OSI Apache License, Version 2.0 (`LICENSE`, LF SHA-256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`).
+`moonbit-pysal` (`Hibiki2025/pysal@0.2.0`) is an original, clean-room pure MoonBit implementation licensed under the verbatim OSI Apache License, Version 2.0 (`LICENSE`, LF SHA-256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`).
 
 No source code, compiled binaries, or third-party sample datasets from PySAL or any external library are copied into this repository or its published MoonBit package (`moon package --list` excludes `verification/` and verifies clean archive isolation).
 

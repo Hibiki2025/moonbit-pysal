@@ -280,3 +280,89 @@ test "doc: gwr aicc bandwidth selection and offline svg rendering" {
   assert_true(svg.has_prefix("<svg ") && svg.contains("</svg>"))
 }
 ```
+
+## 7. PySAL `.gal`/`.gwt` Codecs, Higher-Order Contiguity & Bivariate Moran's I
+
+```mbt check
+///|
+test "doc: gal/gwt weights round-trip, higher_order contiguity, and moran_bivariate" {
+  let wr = match @pysal.grid_rook_weights(4, 4) {
+    Ok(w) => w
+    Err(e) => fail(e.message())
+  }
+  let wr2 = match @pysal.weights_higher_order(wr, 2) {
+    Ok(w) => w
+    Err(e) => fail(e.message())
+  }
+  assert_eq(wr2.row_neighbors(0), [2, 5, 8])
+  let gal = match @pysal.to_gal(wr) {
+    Ok(s) => s
+    Err(e) => fail(e.message())
+  }
+  let (_, wr_rt) = match @pysal.parse_gal(gal) {
+    Ok(p) => p
+    Err(e) => fail(e.message())
+  }
+  assert_eq(wr_rt.nnz(), wr.nnz())
+  let w = wr_rt.transform_row_standardize()
+  let x = Array::makei(16, fn(i) { (i % 4 + i / 4).to_double() * 3.0 })
+  let y = Array::makei(16, fn(i) { 40.0 - (i % 4 + i / 4).to_double() * 5.0 })
+  let bv = match @pysal.moran_bivariate(x, y, w, permutations=99, seed=1UL) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  assert_true(bv.i_stat < -0.6)
+}
+```
+
+## 8. Spatial Durbin Model (SDM), GWR Audit Certificate & Enriched GeoJSON Export
+
+```mbt check
+///|
+test "doc: sdm_ml spillover, audit_gwr, and enriched geojson export" {
+  let pts : Array[@pysal.Point2D] = []
+  let x1 : Array[Double] = []
+  let y : Array[Double] = []
+  for r = 0; r < 4; r = r + 1 {
+    for c = 0; c < 4; c = c + 1 {
+      let idx = r * 4 + c
+      pts.push({ x: c.to_double() * 1000.0, y: r.to_double() * 1000.0, })
+      let xv = 10.0 + (c * 3 + r * 2).to_double()
+      x1.push(xv)
+      y.push(60.0 - 1.5 * xv + (idx % 3).to_double())
+    }
+  }
+  let w = match @pysal.grid_rook_weights(4, 4) {
+    Ok(w) => w.transform_row_standardize()
+    Err(e) => fail(e.message())
+  }
+  let sdm = match @pysal.sdm_ml(y, [x1], w, feature_names=["income"]) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  assert_true(sdm.impacts.length() == 1)
+  let gwr = match
+    @pysal.gwr_fit(y, [x1], pts, 2500.0, kernel=Gaussian, mode=FixedDistance) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  assert_true(@pysal.audit_gwr(y, [x1], pts, gwr).certified)
+  let lisa = match @pysal.moran_local(y, w, permutations=49, seed=1UL) {
+    Ok(r) => r
+    Err(e) => fail(e.message())
+  }
+  let ds : @pysal.SpatialDataset = {
+    ids: Array::makei(16, fn(i) { "Z" + i.to_string() }),
+    points: pts,
+    polygons: [],
+    unit: Meters,
+    column_names: ["y"],
+    columns: Map([("y", y)]),
+  }
+  let gj = match @pysal.export_enriched_geojson(ds, lisa=Some(lisa)) {
+    Ok(s) => s
+    Err(e) => fail(e.message())
+  }
+  assert_true(gj.contains("\"lisa_cluster\""))
+}
+```
