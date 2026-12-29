@@ -1,0 +1,16 @@
+_build/
+target/
+.git/
+.github/
+.mooncakes/
+verification/
+examples/public_consumer/
+tools/ci-package.py
+tools/ci-consumers.py
+tools/ci-public-consumer.py
+tools/verify-package.py
+tools/check-moonc-version.py
+__pycache__/
+*.pyc
+*.zip
+*.wasm

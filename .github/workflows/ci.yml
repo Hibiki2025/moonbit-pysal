@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Python with NumPy and SciPy
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install --upgrade pip numpy scipy
+
+      - name: 1. Enforce moonc >= 1.0.0-rc1 compiler floor
+        run: python3 tools/check-moonc-version.py
+
+      - name: 2. Formatting check
+        run: moon fmt --check
+
+      - name: 3. Frozen public API (.mbti) snapshot check
+        run: |
+          moon info --target wasm-gc
+          git diff --exit-code -- '*.mbti'
+
+      - name: 4. Type and warning check across all targets (--deny-warn)
+        run: moon check --target all --deny-warn
+
+      - name: 5. 3-Backend full test suite + README.mbt.md doc-tests (--deny-warn)
+        run: |
+          moon test --target js --deny-warn
+          moon test --target wasm-gc --deny-warn
+          moon test --target native --deny-warn
+
+      - name: 6. 3-Backend release builds (--deny-warn)
+        run: |
+          moon build --target js --release --deny-warn
+          moon build --target wasm-gc --release --deny-warn
+          moon build --target native --release --deny-warn
+
+      - name: 7. Package archive integrity & 9 adversarial ZIP mutants gate
+        run: python3 tools/ci-package.py
+
+      - name: 8. CLI subprocess contract tests (38 tests)
+        run: python3 tools/ci-consumers.py
+
+      - name: 9. Standalone external consumer across js, wasm-gc, native
+        run: python3 tools/ci-public-consumer.py
+
+      - name: 10. Runnable examples and offline SVG/HTML artifact sanity
+        run: |
+          moon run cmd/main --target wasm-gc
+          moon run cmd/render_svg --target wasm-gc | head -c 128 | grep -q '<svg '
+          moon run cmd/render_html --target wasm-gc | head -c 128 | grep -q '<!DOCTYPE html>'
+
+      - name: 11. Independent NumPy/SciPy oracle, optional PySAL verifier & Release benchmark
+        run: |
+          python3 verification/verify_oracle.py
+          python3 -m py_compile verification/verify_pysal.py
+          python3 verification/verify_pysal.py
+          python3 tools/bench_perf.py
+          git diff --exit-code
