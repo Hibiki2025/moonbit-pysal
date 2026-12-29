@@ -441,22 +441,29 @@ def oracle_clark_evans_and_ripley(pts: np.ndarray, bbox: tuple[float, float, flo
 
 
 def run_audit_suite_backend(target: str) -> dict[str, Any]:
-    if target == "js":
-        art = REPO / "_build" / "js" / "release" / "build" / "cmd" / "audit_suite" / "audit_suite.js"
-        cmd = ["node", str(art)]
-    elif target == "wasm-gc":
-        art = REPO / "_build" / "wasm-gc" / "release" / "build" / "cmd" / "audit_suite" / "audit_suite.wasm"
-        cmd = ["moonrun", str(art)]
-    elif target == "native":
-        exe = "audit_suite.exe" if os.name == "nt" else "audit_suite"
-        art = REPO / "_build" / "native" / "release" / "build" / "cmd" / "audit_suite" / exe
-        cmd = [str(art)]
-    else:
+    def resolve_cmd() -> tuple[Path, list[str]]:
+        if target == "js":
+            art = REPO / "_build" / "js" / "release" / "build" / "cmd" / "audit_suite" / "audit_suite.js"
+            return art, ["node", str(art)]
+        if target == "wasm-gc":
+            art = REPO / "_build" / "wasm-gc" / "release" / "build" / "cmd" / "audit_suite" / "audit_suite.wasm"
+            return art, ["moonrun", str(art)]
+        if target == "native":
+            base = REPO / "_build" / "native" / "release" / "build" / "cmd" / "audit_suite"
+            for name in ("audit_suite.exe", "audit_suite"):
+                cand = base / name
+                if cand.is_file():
+                    return cand, [str(cand)]
+            fallback = base / "audit_suite.exe"
+            return fallback, [str(fallback)]
         raise ValueError(target)
+
+    art, cmd = resolve_cmd()
     if not art.is_file():
         cp_b = subprocess.run(["moon", "build", "--target", target, "--release", "--deny-warn"], cwd=str(REPO), capture_output=True, text=True)
         if cp_b.returncode != 0:
             raise RuntimeError(f"Release build failed for {target}: {cp_b.stderr}")
+        art, cmd = resolve_cmd()
     cp = subprocess.run(cmd, cwd=str(REPO), capture_output=True, text=True, encoding="utf-8")
     if cp.returncode != 0:
         raise RuntimeError(f"audit_suite failed on {target}: {cp.stderr}")

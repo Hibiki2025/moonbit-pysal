@@ -9,7 +9,6 @@ clustered vs regular Ripley K/L + Clark-Evans + 2D KDE, and 49-zone GWR AICc sel
 from __future__ import annotations
 
 import json
-import os
 import statistics
 import subprocess
 import sys
@@ -27,9 +26,12 @@ def find_artifact(target: str) -> list[str]:
         p = REPO / "_build" / "wasm-gc" / "release" / "build" / "cmd" / "audit_suite" / "audit_suite.wasm"
         return ["moonrun", str(p)]
     if target == "native":
-        exe = "audit_suite.exe" if os.name == "nt" else "audit_suite"
-        p = REPO / "_build" / "native" / "release" / "build" / "cmd" / "audit_suite" / exe
-        return [str(p)]
+        base = REPO / "_build" / "native" / "release" / "build" / "cmd" / "audit_suite"
+        for name in ("audit_suite.exe", "audit_suite"):
+            cand = base / name
+            if cand.is_file():
+                return [str(cand)]
+        return [str(base / "audit_suite.exe")]
     raise ValueError(f"Unsupported target: {target}")
 
 
@@ -44,6 +46,7 @@ def bench_target(target: str, runs: int = 5) -> dict[str, object]:
         )
         if cp.returncode != 0:
             raise RuntimeError(f"Release build failed for {target}:\n{cp.stderr}")
+        cmd = find_artifact(target)
 
     # 1 warmup run
     w = subprocess.run(cmd, cwd=str(REPO), capture_output=True, text=True)
