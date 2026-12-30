@@ -191,74 +191,73 @@ fn lgamma_approx(z : Double) -> Double {
 }
 
 ///|
-/// Regularized incomplete beta function `I_x(a, b)` via Lentz continued fraction.
-fn betainc(a : Double, b : Double, x : Double) -> Double {
+/// Regularized incomplete beta function `I_x(alpha, beta)` via NIST DLMF 8.17.22
+/// and modified Lentz (1976) / Thompson & Barnett (1986) continued fraction.
+fn betainc(alpha : Double, beta : Double, x : Double) -> Double {
   if x <= 0.0 {
     return 0.0
   }
   if x >= 1.0 {
     return 1.0
   }
-  let bt = @math.exp(
-    lgamma_approx(a + b) -
-    lgamma_approx(a) -
-    lgamma_approx(b) +
-    a * @math.ln(x) +
-    b * @math.ln(1.0 - x),
-  )
-  if x < (a + 1.0) / (a + b + 2.0) {
-    bt * betacf(a, b, x) / a
+  let log_front = lgamma_approx(alpha + beta) -
+    lgamma_approx(alpha) -
+    lgamma_approx(beta) +
+    alpha * @math.ln(x) +
+    beta * @math.ln(1.0 - x)
+  let front = @math.exp(log_front)
+  let pivot = (alpha + 1.0) / (alpha + beta + 2.0)
+  if x < pivot {
+    front * beta_continued_fraction(alpha, beta, x) / alpha
   } else {
-    1.0 - bt * betacf(b, a, 1.0 - x) / b
+    1.0 - front * beta_continued_fraction(beta, alpha, 1.0 - x) / beta
   }
 }
 
 ///|
-fn betacf(a : Double, b : Double, x : Double) -> Double {
-  let fpmin = 1.0e-300
-  let qab = a + b
-  let qap = a + 1.0
-  let qam = a - 1.0
-  let mut c = 1.0
-  let mut d = 1.0 - qab * x / qap
-  if d.abs() < fpmin {
-    d = fpmin
+/// Modified Lentz evaluation of Euler's continued fraction for `I_x(alpha, beta)`
+/// (NIST DLMF 8.17.22): `1 / (1 + d_1 / (1 + d_2 / (1 + ...)))`.
+fn beta_continued_fraction(alpha : Double, beta : Double, x : Double) -> Double {
+  let tiny_floor = 1.0e-300
+  let clamp_nz = fn(v : Double) -> Double {
+    if v.abs() < tiny_floor {
+      tiny_floor
+    } else {
+      v
+    }
   }
-  d = 1.0 / d
-  let mut h = d
-  let mut m = 1
-  while m <= 200 {
-    let md = m.to_double()
-    let m2 = 2.0 * md
-    let aa1 = md * (b - md) * x / ((qam + m2) * (a + m2))
-    d = 1.0 + aa1 * d
-    if d.abs() < fpmin {
-      d = fpmin
-    }
-    c = 1.0 + aa1 / c
-    if c.abs() < fpmin {
-      c = fpmin
-    }
-    d = 1.0 / d
-    h = h * d * c
-    let aa2 = -(a + md) * (qab + md) * x / ((a + m2) * (qap + m2))
-    d = 1.0 + aa2 * d
-    if d.abs() < fpmin {
-      d = fpmin
-    }
-    c = 1.0 + aa2 / c
-    if c.abs() < fpmin {
-      c = fpmin
-    }
-    d = 1.0 / d
-    let del = d * c
-    h = h * del
-    if (del - 1.0).abs() < 1.0e-15 {
+  // Leading odd term d_1 = -((alpha + beta) / (alpha + 1)) * x
+  let d1 = -(alpha + beta) * x / (alpha + 1.0)
+  let mut inv_denom = 1.0 / clamp_nz(1.0 + d1)
+  let mut ratio_num = 1.0
+  let mut cf_val = inv_denom
+  let mut step = 1
+  while step <= 200 {
+    let k = step.to_double()
+    let two_k = 2.0 * k
+    // Even numerator: d_{2k} = k * (beta - k) * x / ((alpha + 2k - 1) * (alpha + 2k))
+    let num_even = k *
+      (beta - k) *
+      x /
+      ((alpha + two_k - 1.0) * (alpha + two_k))
+    inv_denom = 1.0 / clamp_nz(1.0 + num_even * inv_denom)
+    ratio_num = clamp_nz(1.0 + num_even / ratio_num)
+    cf_val = cf_val * inv_denom * ratio_num
+    // Odd numerator: d_{2k+1} = -(alpha + k) * (alpha + beta + k) * x / ((alpha + 2k) * (alpha + 2k + 1))
+    let num_odd = -(alpha + k) *
+      (alpha + beta + k) *
+      x /
+      ((alpha + two_k) * (alpha + two_k + 1.0))
+    inv_denom = 1.0 / clamp_nz(1.0 + num_odd * inv_denom)
+    ratio_num = clamp_nz(1.0 + num_odd / ratio_num)
+    let factor = inv_denom * ratio_num
+    cf_val = cf_val * factor
+    if (factor - 1.0).abs() < 1.0e-15 {
       break
     }
-    m = m + 1
+    step = step + 1
   }
-  h
+  cf_val
 }
 
 ///|
@@ -703,7 +702,8 @@ fn hessenberg_reduce(h : DenseMatrix) -> Unit {
 
 ///|
 /// Compute all eigenvalues `(re, im)` of a general real `n x n` matrix via
-/// Hessenberg reduction + Francis double-shift QR algorithm (Golub & Van Loan / EISPACK HQR).
+/// Hessenberg reduction + Francis double-shift QR algorithm
+/// (Martin, Peters & Wilkinson 1970 / EISPACK `hqr`, Public Domain; Golub & Van Loan 2013 §7.5).
 fn real_eigenvalues(
   mat : DenseMatrix,
 ) -> Result[Array[(Double, Double)], PysalError] {
@@ -897,197 +897,213 @@ fn real_eigenvalues(
 }
 
 ///|
-/// Brent's 1D minimization on `[ax, bx]` with parabolic interpolation and golden-section fallback.
-/// Returns `(x_min, f(x_min))`.
+/// 1D derivative-free minimization on `[left, right]` implementing Brent (1973) Ch. 5 (`localmin`)
+/// / Netlib public-domain `fmin`: inverse parabolic interpolation with golden-section fallback.
+/// Returns `(x_min, objective(x_min))`.
 fn brent_minimize(
-  ax : Double,
-  bx : Double,
-  tol : Double,
-  max_iter : Int32,
-  f : (Double) -> Double,
+  left : Double,
+  right : Double,
+  rel_tol : Double,
+  max_evals : Int32,
+  objective : (Double) -> Double,
 ) -> (Double, Double) {
-  let cgold = 0.3819660112501051 // (3 - sqrt(5)) / 2
-  let zeps = 1.0e-15
-  let mut a = if ax < bx { ax } else { bx }
-  let mut b = if ax < bx { bx } else { ax }
-  let mut x = a + cgold * (b - a)
-  let mut w = x
-  let mut v = x
-  let mut fx = f(x)
-  let mut fw = fx
-  let mut fv = fx
-  let mut d = 0.0
-  let mut e = 0.0
-  for _iter = 0; _iter < max_iter; _iter = _iter + 1 {
-    let xm = 0.5 * (a + b)
-    let tol1 = tol * x.abs() + zeps
-    let tol2 = 2.0 * tol1
-    if (x - xm).abs() <= tol2 - 0.5 * (b - a) {
-      return (x, fx)
+  let inv_phi_sq = 0.3819660112501051 // (3 - sqrt(5)) / 2
+  let abs_eps = 1.0e-15
+  let mut lo = if left < right { left } else { right }
+  let mut hi = if left < right { right } else { left }
+  let mut best_x = lo + inv_phi_sq * (hi - lo)
+  let mut second_x = best_x
+  let mut prev_x = best_x
+  let mut best_f = objective(best_x)
+  let mut second_f = best_f
+  let mut prev_f = best_f
+  let mut step_cur = 0.0
+  let mut step_prev = 0.0
+  for _eval = 0; _eval < max_evals; _eval = _eval + 1 {
+    let mid = 0.5 * (lo + hi)
+    let step_tol = rel_tol * best_x.abs() + abs_eps
+    let stop_tol = 2.0 * step_tol
+    if (best_x - mid).abs() <= stop_tol - 0.5 * (hi - lo) {
+      return (best_x, best_f)
     }
-    let mut use_golden = true
-    if e.abs() > tol1 {
-      let r = (x - w) * (fx - fv)
-      let mut q = (x - v) * (fx - fw)
-      let mut p = (x - v) * q - (x - w) * r
-      q = 2.0 * (q - r)
-      if q > 0.0 {
-        p = -p
+    let mut take_golden = true
+    if step_prev.abs() > step_tol {
+      // Fit parabola through (prev_x, prev_f), (second_x, second_f), (best_x, best_f)
+      let term_w = (best_x - second_x) * (best_f - prev_f)
+      let term_v = (best_x - prev_x) * (best_f - second_f)
+      let mut numer = (best_x - prev_x) * term_v - (best_x - second_x) * term_w
+      let mut denom = 2.0 * (term_v - term_w)
+      if denom > 0.0 {
+        numer = -numer
       } else {
-        q = -q
+        denom = -denom
       }
-      let etemp = e
-      e = d
-      if p.abs() < (0.5 * q * etemp).abs() && p > q * (a - x) && p < q * (b - x) {
-        d = p / q
-        let u = x + d
-        if u - a < tol2 || b - u < tol2 {
-          d = if xm - x >= 0.0 { tol1 } else { -tol1 }
+      let prev_before = step_prev
+      step_prev = step_cur
+      let inside_bracket = numer > denom * (lo - best_x) &&
+        numer < denom * (hi - best_x)
+      let shrinking = numer.abs() < (0.5 * denom * prev_before).abs()
+      if shrinking && inside_bracket {
+        step_cur = numer / denom
+        let trial_x = best_x + step_cur
+        if trial_x - lo < stop_tol || hi - trial_x < stop_tol {
+          step_cur = if best_x < mid { step_tol } else { -step_tol }
         }
-        use_golden = false
+        take_golden = false
       }
     }
-    if use_golden {
-      e = if x >= xm { a - x } else { b - x }
-      d = cgold * e
+    if take_golden {
+      step_prev = if best_x < mid { hi - best_x } else { lo - best_x }
+      step_cur = inv_phi_sq * step_prev
     }
-    let u = if d.abs() >= tol1 {
-      x + d
-    } else if d > 0.0 {
-      x + tol1
+    let cand_x = if step_cur.abs() >= step_tol {
+      best_x + step_cur
+    } else if step_cur > 0.0 {
+      best_x + step_tol
     } else {
-      x - tol1
+      best_x - step_tol
     }
-    let fu = f(u)
-    if fu <= fx {
-      if u >= x {
-        a = x
+    let cand_f = objective(cand_x)
+    if cand_f <= best_f {
+      if cand_x < best_x {
+        hi = best_x
       } else {
-        b = x
+        lo = best_x
       }
-      v = w
-      fv = fw
-      w = x
-      fw = fx
-      x = u
-      fx = fu
+      prev_x = second_x
+      prev_f = second_f
+      second_x = best_x
+      second_f = best_f
+      best_x = cand_x
+      best_f = cand_f
     } else {
-      if u < x {
-        a = u
+      if cand_x < best_x {
+        lo = cand_x
       } else {
-        b = u
+        hi = cand_x
       }
-      if fu <= fw || w == x {
-        v = w
-        fv = fw
-        w = u
-        fw = fu
-      } else if fu <= fv || v == x || v == w {
-        v = u
-        fv = fu
+      if cand_f <= second_f || second_x == best_x {
+        prev_x = second_x
+        prev_f = second_f
+        second_x = cand_x
+        second_f = cand_f
+      } else if cand_f <= prev_f || prev_x == best_x || prev_x == second_x {
+        prev_x = cand_x
+        prev_f = cand_f
       }
     }
   }
-  (x, fx)
+  (best_x, best_f)
 }
 
 ///|
-/// Classic Brent-Dekker 1D root finder on `[ax, bx]` requiring a sign change `f(ax)*f(bx) <= 0`.
-/// Converges superlinearly to machine precision `tol`.
+/// 1D bracketed root finder implementing Brent (1973) Ch. 4 (`zero`) / Netlib public-domain `zeroin`.
+/// Requires a valid sign change `residual(left) * residual(right) <= 0` and converges to `abs_tol`.
 fn brent_root(
-  ax : Double,
-  bx : Double,
-  tol : Double,
+  left : Double,
+  right : Double,
+  abs_tol : Double,
   max_iter : Int32,
-  f : (Double) -> Double,
+  residual : (Double) -> Double,
 ) -> Double? {
-  let mut a = ax
-  let mut b = bx
-  let mut fa = f(a)
-  let mut fb = f(b)
+  let mut bracket_a = left
+  let mut root_b = right
+  let mut fa = residual(bracket_a)
+  let mut fb = residual(root_b)
   if fa.is_nan() || fb.is_nan() || fa.is_inf() || fb.is_inf() {
     return None
   }
   if fa == 0.0 {
-    return Some(a)
+    return Some(bracket_a)
   }
   if fb == 0.0 {
-    return Some(b)
+    return Some(root_b)
   }
   if (fa > 0.0 && fb > 0.0) || (fa < 0.0 && fb < 0.0) {
     return None
   }
-  let mut c = b
-  let mut fc = fb
-  let mut d = b - a
-  let mut e = d
-  let eps = 2.220446049250313e-16
+  let mut contra_c = bracket_a
+  let mut fc = fa
+  let mut step_d = root_b - bracket_a
+  let mut step_e = step_d
+  let mach_eps = 2.220446049250313e-16
   for _iter = 0; _iter < max_iter; _iter = _iter + 1 {
     if (fb > 0.0 && fc > 0.0) || (fb < 0.0 && fc < 0.0) {
-      c = a
+      contra_c = bracket_a
       fc = fa
-      d = b - a
-      e = d
+      step_d = root_b - bracket_a
+      step_e = step_d
     }
     if fc.abs() < fb.abs() {
-      a = b
-      b = c
-      c = a
+      bracket_a = root_b
+      root_b = contra_c
+      contra_c = bracket_a
       fa = fb
       fb = fc
       fc = fa
     }
-    let tol1 = 2.0 * eps * b.abs() + 0.5 * tol
-    let xm = 0.5 * (c - b)
-    if xm.abs() <= tol1 || fb == 0.0 {
-      return Some(b)
+    let conv_tol = 2.0 * mach_eps * root_b.abs() + 0.5 * abs_tol
+    let half_width = 0.5 * (contra_c - root_b)
+    if half_width.abs() <= conv_tol || fb == 0.0 {
+      return Some(root_b)
     }
-    if e.abs() >= tol1 && fa.abs() > fb.abs() {
-      let s = fb / fa
-      let mut p = 0.0
-      let mut q = 0.0
-      if a == c {
-        p = 2.0 * xm * s
-        q = 1.0 - s
+    if step_e.abs() >= conv_tol && fa.abs() > fb.abs() {
+      let secant_s = fb / fa
+      let mut interp_p = 0.0
+      let mut interp_q = 0.0
+      if bracket_a == contra_c {
+        // Linear secant interpolation
+        interp_p = 2.0 * half_width * secant_s
+        interp_q = 1.0 - secant_s
       } else {
-        q = fa / fc
-        let r = fb / fc
-        p = s * (2.0 * xm * q * (q - r) - (b - a) * (r - 1.0))
-        q = (q - 1.0) * (r - 1.0) * (s - 1.0)
+        // Inverse quadratic interpolation
+        let q_ac = fa / fc
+        let r_bc = fb / fc
+        interp_p = secant_s *
+          (
+            2.0 * half_width * q_ac * (q_ac - r_bc) -
+            (root_b - bracket_a) * (r_bc - 1.0)
+          )
+        interp_q = (q_ac - 1.0) * (r_bc - 1.0) * (secant_s - 1.0)
       }
-      if p > 0.0 {
-        q = -q
-      }
-      p = p.abs()
-      let min1 = 3.0 * xm * q - (tol1 * q).abs()
-      let min2 = (e * q).abs()
-      let bound = if min1 < min2 { min1 } else { min2 }
-      if 2.0 * p < bound {
-        e = d
-        d = p / q
+      if interp_p > 0.0 {
+        interp_q = -interp_q
       } else {
-        d = xm
-        e = d
+        interp_p = -interp_p
+      }
+      let limit_mid = 3.0 * half_width * interp_q - (conv_tol * interp_q).abs()
+      let limit_prev = (step_e * interp_q).abs()
+      let accept_bound = if limit_mid < limit_prev {
+        limit_mid
+      } else {
+        limit_prev
+      }
+      if 2.0 * interp_p < accept_bound {
+        step_e = step_d
+        step_d = interp_p / interp_q
+      } else {
+        step_d = half_width
+        step_e = half_width
       }
     } else {
-      d = xm
-      e = d
+      step_d = half_width
+      step_e = half_width
     }
-    a = b
+    bracket_a = root_b
     fa = fb
-    if d.abs() > tol1 {
-      b = b + d
-    } else if xm >= 0.0 {
-      b = b + tol1
+    if step_d.abs() > conv_tol {
+      root_b = root_b + step_d
+    } else if half_width > 0.0 {
+      root_b = root_b + conv_tol
     } else {
-      b = b - tol1
+      root_b = root_b - conv_tol
     }
-    fb = f(b)
+    fb = residual(root_b)
     if fb.is_nan() || fb.is_inf() {
       return None
     }
   }
-  Some(b)
+  Some(root_b)
 }
 
 ///|

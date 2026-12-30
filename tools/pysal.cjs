@@ -7,7 +7,7 @@ const os = require("os");
 
 const MAX_INPUT_BYTES = 16 * 1024 * 1024; // 16 MiB fail-closed cap
 const SCHEMA_VERSION = "pysal-cli/1.0";
-const VERSION = "0.2.1";
+const VERSION = "0.2.2";
 
 const SUBCOMMANDS = new Set([
   "weights",

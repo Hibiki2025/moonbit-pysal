@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CLI subprocess contract test suite for tools/pysal.cjs (50 contract tests).
 
-Verifies all 13 subcommands, deterministic exit codes (0/2/3), 16 MiB fail-closed
+Verifies all 16 subcommands, deterministic exit codes (0/2/3), 16 MiB fail-closed
 input cap (file & stdin), strict UTF-8 / UTF-8 BOM / UTF-16 LE BOM / UTF-16 BE BOM
 decoding, rejection of invalid UTF-8 / lone surrogates / NUL bytes / unknown semantic
 directives, --stdin, --out, --out --exclusive collision handling, Unicode/space paths,
@@ -56,7 +56,7 @@ def main() -> int:
     check("help exits 0 with subcommands", p.returncode == 0 and b"render-html" in p.stdout, p.stderr.decode("utf-8", "replace"))
 
     p = run_cli(["--version"])
-    check("version exits 0 with v0.2.1 and schema version", p.returncode == 0 and b"0.2.1" in p.stdout and b"pysal-cli/1.0" in p.stdout)
+    check("version exits 0 with v0.2.2 and schema version", p.returncode == 0 and b"0.2.2" in p.stdout and b"pysal-cli/1.0" in p.stdout)
 
     # 2. Unknown subcommand -> exit 2
     p = run_cli(["nonexistent-cmd", str(EX / "columbus_49.csv")])

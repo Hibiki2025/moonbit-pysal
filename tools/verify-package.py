@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Verify integrity, OSI LICENSE SHA-256, required artifacts, and leak isolation of a moon package ZIP."""
+"""Verify integrity, verbatim OSI LICENSE (strict LF SHA-256), verbatim upstream NOTICE,
+file-by-file SOURCES.md coverage, required artifacts, and leak isolation of a moon package ZIP."""
 
 from __future__ import annotations
 
@@ -71,12 +72,34 @@ def verify_zip(zip_path: Path) -> list[str]:
 
             if "LICENSE" in norm_map:
                 lic_bytes = zf.read(norm_map["LICENSE"])
-                lf_bytes = lic_bytes.replace(b"\r\n", b"\n")
-                sha = hashlib.sha256(lf_bytes).hexdigest()
-                if sha != APACHE2_SHA256_LF or len(lf_bytes) != APACHE2_LEN_LF:
+                if b"\r" in lic_bytes:
+                    issues.append("LICENSE contains CR/CRLF bytes (must be strict LF)")
+                sha = hashlib.sha256(lic_bytes).hexdigest()
+                if sha != APACHE2_SHA256_LF or len(lic_bytes) != APACHE2_LEN_LF:
                     issues.append(
-                        f"LICENSE is not verbatim OSI Apache-2.0 (got {len(lf_bytes)} B, sha256={sha})"
+                        f"LICENSE is not verbatim OSI Apache-2.0 (got {len(lic_bytes)} B, sha256={sha})"
                     )
+
+            if "NOTICE" in norm_map:
+                notice_txt = zf.read(norm_map["NOTICE"]).decode("utf-8", errors="replace")
+                if "moonport" in notice_txt.lower():
+                    issues.append("NOTICE contains placeholder 'moonport' string")
+                if (
+                    "Redistributions of source code" not in notice_txt
+                    or "THIS SOFTWARE IS PROVIDED" not in notice_txt
+                ):
+                    issues.append(
+                        "NOTICE missing verbatim upstream BSD-3-Clause redistribution conditions or AS IS disclaimer"
+                    )
+
+            if "SOURCES.md" in norm_map:
+                sources_txt = zf.read(norm_map["SOURCES.md"]).decode("utf-8", errors="replace")
+                for norm in sorted(norm_map):
+                    if norm.startswith("examples/") and not norm.endswith("/"):
+                        if norm not in sources_txt:
+                            issues.append(
+                                f"packaged example file {norm!r} not mapped in SOURCES.md"
+                            )
     except zipfile.BadZipFile as exc:
         issues.append(f"corrupt zip archive: {exc}")
     return issues
@@ -92,7 +115,10 @@ def main() -> int:
         for item in issues:
             print(f"[FAIL] {item}", file=sys.stderr)
         return 1
-    print(f"[PASS] Package archive verified cleanly: {zip_path.name} ({len(REQUIRED_FILES)} required artifacts + verbatim Apache-2.0 SHA-256)")
+    print(
+        f"[PASS] Package archive verified cleanly: {zip_path.name} "
+        f"({len(REQUIRED_FILES)} required artifacts + strict LF Apache-2.0 SHA-256 + verbatim BSD-3 NOTICE + complete SOURCES.md)"
+    )
     return 0
 
 

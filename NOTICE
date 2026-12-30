@@ -1,25 +1,100 @@
 moonbit-pysal (Hibiki2025/pysal)
-Copyright 2026 moonbit-pysal Contributors
+Copyright 2026 Hibiki2025 (moonbit-pysal Contributors)
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
-Upstream Attribution and Clean-Room Notice
-------------------------------------------
+================================================================================
+Clean-Room Independence & Trademark Notice (Apache-2.0 Section 6)
+================================================================================
 This library is an independent, clean-room pure MoonBit implementation inspired
 by the API concepts and statistical methodology of the PySAL (Python Spatial
-Analysis Library) ecosystem:
+Analysis Library) ecosystem. It is not affiliated with, sponsored by, or
+endorsed by the PySAL Developers or the GeoDa Center for Geospatial Analysis
+and Computation. All third-party project names are referenced solely for
+factual identification of statistical conventions and API interoperability.
 
-  - PySAL / libpysal / esda / spreg / pointpats / mgwr
-    https://github.com/pysal/pysal
-    Copyright (c) 2007-2026, PySAL Developers
-    Original License: BSD-3-Clause
+No source code, compiled binaries, or third-party sample datasets from PySAL
+or its submodules are copied into this repository or its published MoonBit
+package. All spatial weights builders, sparse linear algebra, special
+functions, eigenvalue/LU log-determinant solvers, ESDA analytical and
+permutation statistics, 2D point pattern estimators, SAR/SEM/SDM maximum
+likelihood solvers, GWR AICc selectors, strict UTF-8/UTF-16/CSV/GeoJSON/GAL/GWT
+parsers, audit certificates, and offline SVG/HTML renderers are implemented
+from scratch in MoonBit from published peer-reviewed literature and public-
+domain numerical algorithms (see SOURCES.md).
 
-No source code, compiled binaries, or third-party datasets from PySAL or its
-submodules are copied into this repository or its published MoonBit package.
-All spatial weights builders, sparse linear algebra, eigenvalue/LU log-det
-solvers, ESDA analytical/permutation statistics, 2D point pattern estimators,
-SAR/SEM maximum likelihood solvers, GWR AICc selectors, parsers, and offline
-SVG/HTML renderers are implemented from scratch in MoonBit from published
-spatial statistics literature (Cliff & Ord 1981; Anselin 1988, 1995, 1996;
-Getis & Ord 1992; Ord & Getis 1995; Clark & Evans 1954; Ripley 1976;
-Fotheringham, Brunsdon & Charlton 2002; LeSage & Pace 2009).
+================================================================================
+Upstream Methodology & API Attribution (PySAL Ecosystem — BSD-3-Clause)
+================================================================================
+Upstream projects referenced for API design and offline differential testing
+(verification/verify_pysal.py, excluded from published MoonBit package):
+
+  - PySAL     (https://github.com/pysal/pysal)
+    Copyright (c) 2007-, PySAL Developers
+  - libpysal  (https://github.com/pysal/libpysal)
+    Copyright (c) 2007-, PySAL Developers
+  - esda      (https://github.com/pysal/esda)
+    Copyright 2018 PySAL Developers
+  - spreg     (https://github.com/pysal/spreg)
+    Copyright (c) 2007-2018, PySAL Developers
+  - pointpats (https://github.com/pysal/pointpats)
+    Copyright 2017-, pysal-pointpats Developers
+  - mgwr      (https://github.com/pysal/mgwr)
+    Copyright (c) 2018-, PySAL - mgwr developers
+
+For full legal clarity and preservation of upstream permissive license notices,
+the verbatim BSD 3-Clause License text of the PySAL ecosystem is reproduced
+below:
+
+--- BEGIN UPSTREAM BSD-3-CLAUSE NOTICE (PySAL / libpysal / esda / spreg / pointpats / mgwr) ---
+Copyright (c) 2007-, PySAL Developers
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright
+  notice, this list of conditions and the following disclaimer in the
+  documentation and/or other materials provided with the distribution.
+
+* Neither the name of the PySAL Developers, the GeoDa Center for Geospatial
+  Analysis and Computation, nor the names of its contributors may be used to
+  endorse or promote products derived from this software without specific prior
+  written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND
+CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF
+USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
+ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+--- END UPSTREAM BSD-3-CLAUSE NOTICE ---
+
+================================================================================
+Public-Domain Mathematical & Numerical Algorithm References
+================================================================================
+The pure-MoonBit numerical kernel (linalg.mbt) implements standard textbook and
+public-domain mathematical algorithms from scratch (zero proprietary or
+Numerical Recipes code):
+
+  - SplitMix64 PRNG: Steele, Lea & Flood (2014); reference constants placed in
+    the public domain under CC0 1.0 by Sebastiano Vigna (2015).
+  - Special functions (erfc, ln-Gamma, regularized incomplete beta): NIST DLMF
+    Sections 7.6, 7.9, 8.17.22; Lanczos (1964) / Paul Godfrey (2001) g=7
+    coefficients; Lentz (1976) & Thompson & Barnett (1986) continued fraction.
+  - Eigenvalues (Hessenberg + Francis double-shift QR): Martin, Peters &
+    Wilkinson (1970) / EISPACK hqr (Argonne National Laboratory, Public Domain);
+    Golub & Van Loan (2013), Matrix Computations (4th ed.).
+  - 1D Minimization & Root-Finding: Richard P. Brent (1973), Algorithms for
+    Minimization without Derivatives, Ch. 4 & Ch. 5 (Netlib fmin / zeroin,
+    Public Domain).

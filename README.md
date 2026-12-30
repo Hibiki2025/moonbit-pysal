@@ -2,7 +2,7 @@
 
 Clean-room, pure MoonBit implementation of the core **PySAL** (`libpysal`, `esda`, `spreg`, `pointpats`, `mgwr`) spatial statistics and spatial econometrics stack — running with **zero third-party runtime dependencies** and **bit-identical numerical parity (`0.000e+00` drift)** across `js`, `wasm-gc`, and `native`.
 
-> **Published on Mooncakes.io**: `Hibiki2025/pysal@0.2.1` is live at <https://mooncakes.io/docs/Hibiki2025/pysal> (`moon add Hibiki2025/pysal@0.2.1`, fresh external install verified) and verified green on GitHub Actions CI ([Run 52561578943](https://github.com/Hibiki2025/moonbit-pysal/actions/runs/52561578943), `moonc v1.0.0-rc3`, including **23/23 live upstream `libpysal 4.15.1` / `esda 2.10.0` / `spreg 1.9.2` checks** and **50/50 CLI & offline browser-demo contracts**).
+> **Published on Mooncakes.io**: `Hibiki2025/pysal@0.2.2` at <https://mooncakes.io/docs/Hibiki2025/pysal> (`moon add Hibiki2025/pysal@0.2.2`) — verified on [GitHub Actions CI](https://github.com/Hibiki2025/moonbit-pysal/actions) (`moonc v1.0.0-rc3`, including **23/23 live upstream `libpysal 4.15.1` / `esda 2.10.0` / `spreg 1.9.2` checks**, **11/11 package compliance mutants**, and **50/50 CLI & offline browser-demo contracts**).
 
 ---
 
@@ -68,7 +68,7 @@ moonbit-pysal/
 ├── js/                                        # MoonBit foreign_library JS/CJS exports (16 `#export_name` entry points)
 ├── cmd/                                       # 4 runnable 3-backend executables (main, audit_suite, render_svg, render_html)
 ├── examples/                                  # 7 original spatial fixtures, offline `web_demo/index.html`, & standalone `public_consumer/`
-├── tools/                                     # Zero-dep `pysal.cjs` CLI (16 subcommands), 50 CLI/browser contract tests, 9-mutant package gate, Release benchmark
+├── tools/                                     # Zero-dep `pysal.cjs` CLI (16 subcommands), 50 CLI/browser contract tests, 11-mutant package gate, Release benchmark
 ├── verification/                              # Offline Python NumPy/SciPy oracle (67 checks) & LIVE upstream PySAL verifier (23 checks)
 └── .github/workflows/ci.yml                   # Complete 11-step CI workflow
 ```
@@ -103,7 +103,7 @@ moon run cmd/main --target wasm-gc
 # Open examples/web_demo/index.html directly in any browser (zero CDN, zero server)
 python3 tools/ci-consumers.py          # 50 CLI & browser-demo contract tests
 python3 tools/ci-public-consumer.py    # Standalone external consumer (js/wasm-gc/native)
-python3 tools/ci-package.py            # Real moon package ZIP + 9/9 adversarial mutants
+python3 tools/ci-package.py            # Real moon package ZIP + 11/11 adversarial mutants
 python3 verification/verify_oracle.py  # 67-check NumPy/SciPy oracle + 3-backend parity
 python3 verification/verify_pysal.py   # 23-check LIVE upstream PySAL (libpysal/esda/spreg) verifier
 python3 tools/bench_perf.py            # 5-run median Release benchmark
@@ -270,6 +270,6 @@ Workload: full 7-fixture `cmd/audit_suite` pipeline (999 SplitMix64 permutations
 
 ## License, Attribution & Scope Boundaries
 
-- **License**: Verbatim OSI [Apache License, Version 2.0](LICENSE) (`NOTICE` preserves upstream attribution to PySAL / BSD-3-Clause).
-- **Provenance**: See [`SOURCES.md`](SOURCES.md) for the complete 3-tier fixture and literature ledger.
-- **Explicit Out-of-Spec Non-Goals**: Binary GIS containers (Shapefile/GeoPackage/GeoParquet), PROJ/GDAL geodetic CRS reprojection, Bayesian MCMC large-$n$ SAR/SEM, multi-scale covariate-specific MGWR, and web tile map servers are intentionally outside `v0.2.1` scope (see [`VALIDATION.md`](VALIDATION.md) §6).
+- **License**: Verbatim OSI [Apache License, Version 2.0](LICENSE) (`NOTICE` preserves the complete verbatim upstream PySAL BSD-3-Clause license text, non-endorsement notice, and public-domain numerical algorithm references).
+- **Provenance**: See [`SOURCES.md`](SOURCES.md) for the complete 3-tier file-by-file fixture, web-demo, and literature distribution-rights ledger.
+- **Explicit Out-of-Spec Non-Goals**: Binary GIS containers (Shapefile/GeoPackage/GeoParquet), PROJ/GDAL geodetic CRS reprojection, Bayesian MCMC large-$n$ SAR/SEM, multi-scale covariate-specific MGWR, and web tile map servers are intentionally outside `v0.2.2` scope (see [`VALIDATION.md`](VALIDATION.md) §6).

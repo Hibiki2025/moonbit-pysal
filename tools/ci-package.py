@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build real `moon package` ZIP, verify it, and prove 9/9 adversarial ZIP mutants are rejected."""
+"""Build real `moon package` ZIP, verify it, and prove 11/11 adversarial ZIP mutants are rejected."""
 
 from __future__ import annotations
 
@@ -77,6 +77,8 @@ def main() -> int:
         ("M7_leaked_verification_oracle", {"extra": [("verification/verify_oracle.py", b"# leaked\n")]}),
         ("M8_leaked_git_metadata", {"extra": [(".git/HEAD", b"ref: refs/heads/main\n")]}),
         ("M9_path_traversal_entry", {"extra": [("../escape.txt", b"evil\n")]}),
+        ("M10_truncated_NOTICE_bsd3", {"replace": {"NOTICE": b"Copyright 2026 Hibiki2025\nOriginal License: BSD-3-Clause\n"}}),
+        ("M11_unmapped_example_file", {"extra": [("examples/untracked_scrape.csv", b"id,x,y\n1,0,0\n")]}),
     ]
 
     rejected = 0
@@ -90,9 +92,9 @@ def main() -> int:
                 print(f"[FAIL] Mutant {label} was NOT rejected!", file=sys.stderr)
                 return 1
             rejected += 1
-            print(f"[PASS] Rejected mutant {rejected}/9 ({label}): {issues[0]}")
+            print(f"[PASS] Rejected mutant {rejected}/{len(mutants)} ({label}): {issues[0]}")
 
-    print(f"\nPackage gate PASSED: real archive clean + {rejected}/9 adversarial ZIP mutants rejected.")
+    print(f"\nPackage gate PASSED: real archive clean + {rejected}/{len(mutants)} adversarial ZIP mutants rejected.")
     return 0
 
 

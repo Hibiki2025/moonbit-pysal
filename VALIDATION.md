@@ -9,14 +9,14 @@ All measurements below were collected directly on **`moonc v1.0.0-rc3+59b6157b9 
 | Gate | Command / Script | Result |
 |---|---|---|
 | Compiler Floor | `python tools/check-moonc-version.py` | **PASS** (`moonc v1.0.0-rc3+59b6157b9 >= 1.0.0-rc1`) |
-| Verbatim OSI License | `verify_osi_license.py` + `verify_oracle.py` | **PASS** (`Apache-2.0`, 11,358 B LF, SHA-256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`) |
+| Verbatim OSI License & Notice | `verify_osi_license.py` + `verify-package.py` + `verify_oracle.py` | **PASS** (`Apache-2.0`, 11,358 B strict LF, SHA-256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`; `NOTICE` preserves complete verbatim upstream PySAL BSD-3-Clause notice; `SOURCES.md` maps every `examples/` artifact) |
 | Formatting & Frozen `.mbti` | `moon fmt --check` + `moon info --target wasm-gc` | **PASS** (zero diff, `// Generated file, DON'T EDIT IT`) |
 | 3-Backend Static Check | `moon check --target all --deny-warn` | **PASS** (0 warnings, 0 errors) |
 | 3-Backend Test Suite | `moon test --target {js,wasm-gc,native} --deny-warn` | **PASS** (**88/88 × 3 backends = 264 passing tests**, incl. 8 `README.mbt.md` `mbt check` doc-tests, MultiPolygon SVG test, and 12 P0-5 tamper controls) |
 | Static Safety Audit | Scan across all non-test `.mbt` files | **PASS** (**0** `.unwrap()`, **0** `panic()`, **0** `abort()`, **0** `todo()`, **0** `Err(_) => ()`, **0** `_ => ()`) |
 | CLI & Offline Web Demo Contract | `python tools/ci-consumers.py` | **PASS** (**50/50** contract tests covering all 16 subcommands, `km`/`m`/`ft` 3-unit `diff`, `.gal`/`.gwt` export, `audit --with-gwr`, fail-closed GeoJSON `unit`/`crs`, UTF-16 LE/BE, 16 MiB cap, `--stdin`, `--out --exclusive`, CJK/spaces, and `examples/web_demo/index.html` zero-CDN VM execution) |
 | Standalone Public Consumer | `python tools/ci-public-consumer.py` | **PASS** (`examples/public_consumer/` exercises full Proposal Scenario 3 APIs incl. `SpatialWeights`, `.gal`, `higher_order`, `moran_bivariate`, `sar_ml`, `sem_ml`, `sdm_ml`, `gwr_select_bandwidth`, `export_enriched_geojson`, `audit_esda`/`spreg`/`gwr` bit-identically on `js`, `wasm-gc`, `native`) |
-| Package Archive & Mutants | `python tools/ci-package.py` | **PASS** (real ZIP clean with all 11 required docs/manifests + **9/9** adversarial ZIP mutants rejected) |
+| Package Archive & Mutants | `python tools/ci-package.py` | **PASS** (real ZIP clean with all 11 required docs/manifests, strict LF `LICENSE`, verbatim BSD-3 `NOTICE`, complete `SOURCES.md` + **11/11** adversarial ZIP mutants rejected) |
 | Independent NumPy/SciPy Oracle | `python verification/verify_oracle.py` | **PASS** (**67/67** checks passed; max ML drift `5.684e-14`; 3-backend drift `0.000e+00`) |
 | Live Upstream PySAL Authority Oracle | `python verification/verify_pysal.py --require-pysal` | **PASS** (**23/23** live checks vs official `libpysal 4.15.1` + `esda 2.10.0` + `spreg 1.9.2` on Ubuntu CI `Run 52561578943`) |
 | Live Publication & External Install | `mooncakes.io` + fresh `moon add Hibiki2025/pysal@0.2.1` | **PASS** (`Hibiki2025/pysal@0.2.1` HTTP 200 at `https://mooncakes.io/docs/Hibiki2025/pysal`, downloaded and executed cleanly in a fresh external project) |
@@ -102,7 +102,7 @@ To rule out any self-consistent audit illusion, `pysal_test.mbt` executes 12 ded
 
 ## 6. Out-of-Spec Non-Goals (Explicit Scope Boundary)
 
-To maintain a clean, zero-FFI pure MoonBit core with unambiguous compatibility guarantees, the following external GIS/econometrics extensions are explicitly outside `v0.2.1` scope:
+To maintain a clean, zero-FFI pure MoonBit core with unambiguous compatibility guarantees, the following external GIS/econometrics extensions are explicitly outside `v0.2.2` scope:
 
 - Binary GIS container codecs (ESRI Shapefile `.shp/.dbf`, GeoPackage SQLite `.gpkg`, Parquet/GeoParquet);
 - Geodetic CRS/datum reprojection engines (PROJ/GDAL ellipsoid transforms — inputs are assumed projected Cartesian coordinates in `m`, `km`, or `ft`);

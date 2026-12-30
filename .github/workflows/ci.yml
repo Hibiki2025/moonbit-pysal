@@ -55,7 +55,7 @@ jobs:
           moon build --target wasm-gc --release --deny-warn
           moon build --target native --release --deny-warn
 
-      - name: 7. Package archive integrity & 9 adversarial ZIP mutants gate
+      - name: 7. Package archive integrity & 11 adversarial ZIP mutants gate
         run: python3 tools/ci-package.py
 
       - name: 8. CLI subprocess & offline browser-bundle contract tests (50 tests)
