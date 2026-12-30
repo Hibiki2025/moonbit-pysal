@@ -2,7 +2,7 @@
 
 Clean-room, pure MoonBit implementation of the core **PySAL** (`libpysal`, `esda`, `spreg`, `pointpats`, `mgwr`) spatial statistics and spatial econometrics stack — running with **zero third-party runtime dependencies** and **bit-identical numerical parity (`0.000e+00` drift)** across `js`, `wasm-gc`, and `native`.
 
-> **Published on Mooncakes.io**: `Hibiki2025/pysal@0.2.3` at <https://mooncakes.io/docs/Hibiki2025/pysal> (`moon add Hibiki2025/pysal@0.2.3`) — verified on [GitHub Actions CI](https://github.com/Hibiki2025/moonbit-pysal/actions) (`moonc >= 1.0.0-rc3`, **3-backend debug + `--release` tests**, **23/23 live upstream `libpysal 4.15.1` / `esda 2.10.0` / `spreg 1.9.2` checks**, **11/11 package compliance mutants**, and **50/50 CLI & offline browser-demo contracts**).
+> **Published on Mooncakes.io**: `Hibiki2025/pysal@0.2.3` is live at <https://mooncakes.io/docs/Hibiki2025/pysal> (`moon add Hibiki2025/pysal@0.2.3`, fresh external install verified) and verified green on GitHub Actions CI ([Run 52773368039](https://github.com/Hibiki2025/moonbit-pysal/actions/runs/52773368039), `moonc >= 1.0.0-rc3`, **3-backend debug + `--release` tests**, **23/23 live upstream `libpysal 4.15.1` / `esda 2.10.0` / `spreg 1.9.2` checks**, **11/11 package compliance mutants**, and **50/50 CLI & offline browser-demo contracts**).
 
 ---
 
