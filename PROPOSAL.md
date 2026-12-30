@@ -4,8 +4,8 @@
 - 项目名称：moonbit-pysal：PySAL 空间统计与计量引擎的纯 MoonBit 移植（`Hibiki2025/pysal`）
 - 参赛者：Hibiki2025
 - 联系方式：https://github.com/Hibiki2025
-- GitHub 仓库链接：https://github.com/Hibiki2025/moonbit-pysal（25 个有效 commits）
-- Mooncakes.io 发布地址：https://mooncakes.io/docs/Hibiki2025/pysal（已发布 `Hibiki2025/pysal@0.2.1`，实测 `moon add Hibiki2025/pysal@0.2.1` 可直接安装运行）
+- GitHub 仓库链接：https://github.com/Hibiki2025/moonbit-pysal（27 个有效 commits）
+- Mooncakes.io 发布地址：https://mooncakes.io/docs/Hibiki2025/pysal（已发布 `Hibiki2025/pysal@0.2.2`，实测 `moon add Hibiki2025/pysal@0.2.2` 可直接安装运行）
 - 项目方向：MoonBit 科学计算基础库 / 空间统计与 GIS 基础设施
 - 是否为移植项目：是（洁净室移植自 PySAL）
 
@@ -26,7 +26,7 @@
 - ESDA：`moran_global`（正态/随机化方差 + 置换）、双变量 `moran_bivariate`、`moran_local`（LISA 与 $\frac{1}{n}\sum I_i=I$）、`geary_global`、`getis_ord_general_g`/`getis_ord_local` 与 `join_counts`；
 - 点格局与计量：`ripley_k_l`（Border/Isotropic）、`g_function`、`clark_evans`、`kde_2d`；`ols_fit`、`ols_spatial_diagnostics`（`LM/RLM/SARMA`）、解析得分精化至 $10^{-16}$ 的极大似然 `sar_ml` / `sem_ml` / `sdm_ml`（含 LeSage-Pace 溢出）与 `gwr_select_bandwidth`（AICc）；
 - I/O 与审计：`decode_strict_text_bytes`、`parse_spatial_csv`/`parse_geojson`（`m|km|ft` 与未知语义指令 fail-closed）、`export_enriched_geojson`、`audit_esda`/`audit_spreg`/`audit_gwr`（12 项 P0-5 负控）及 `render_spatial_svg`/`render_spatial_html`；
-- 验证交付：7 份样例（`examples/`）、离线浏览器演示（`examples/web_demo/index.html`）、4 个 `cmd/` 程序、16 子命令 CLI（50 项契约与浏览器沙箱测试）、88 项三后端 `--deny-warn` 测试（含 8 项 `README.mbt.md`）、11/11 ZIP 合规门禁、67 项 NumPy/SciPy 对拍（`verification/verify_oracle.py`）与 23 项上游 PySAL 实测对拍（`verification/verify_pysal.py`，Ubuntu CI `Run 52561578943` 全绿，详见 `VALIDATION.md` 与 `SOURCES.md`）；
+- 验证交付：7 份样例（`examples/`）、离线浏览器演示（`examples/web_demo/index.html`）、4 个 `cmd/` 程序、16 子命令 CLI（50 项契约与浏览器沙箱测试）、88 项三后端 `--deny-warn` 测试（含 8 项 `README.mbt.md`）、11/11 ZIP 合规门禁、67 项 NumPy/SciPy 对拍（`verification/verify_oracle.py`）与 23 项上游 PySAL 实测对拍（`verification/verify_pysal.py`，Ubuntu CI `Run 52668220515` 全绿，详见 `VALIDATION.md` 与 `SOURCES.md`）；
 - 规范外非目标：`v0.2.2` 不含 Shapefile/GeoPackage、PROJ/GDAL 投影转换、贝叶斯 MCMC、多尺度 MGWR 与瓦片服务。
 
 ## 移植或参考说明
