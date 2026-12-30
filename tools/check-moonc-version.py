@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enforce minimum MoonBit compiler floor: moonc >= 1.0.0-rc1."""
+"""Enforce minimum MoonBit compiler floor: moonc >= 1.0.0-rc3."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import sys
 
 
 def parse_semver_prerelease(ver: str) -> tuple[int, int, int, int, int]:
-    # Examples: 1.0.0-rc3+59b6157b9, 1.0.0-rc1, 1.0.0, 1.2.0
+    # Examples: 1.0.0-rc3+59b6157b9, 1.0.0-rc3, 1.0.0, 1.2.0
     m = re.search(r"(\d+)\.(\d+)\.(\d+)(?:-rc(\d+))?", ver)
     if not m:
         raise ValueError(f"Could not parse moonc version from: {ver!r}")
@@ -40,14 +40,14 @@ def main() -> int:
         print(f"ERROR: could not locate moonc line in:\n{cp.stdout}", file=sys.stderr)
         return 1
     actual = parse_semver_prerelease(moonc_line)
-    floor = parse_semver_prerelease("1.0.0-rc1")
+    floor = parse_semver_prerelease("1.0.0-rc3")
     if actual < floor:
         print(
-            f"FAIL: {moonc_line} is below required floor moonc >= 1.0.0-rc1",
+            f"FAIL: {moonc_line} is below required floor moonc >= 1.0.0-rc3",
             file=sys.stderr,
         )
         return 1
-    print(f"PASS: {moonc_line} satisfies floor >= 1.0.0-rc1")
+    print(f"PASS: {moonc_line} satisfies floor >= 1.0.0-rc3")
     return 0
 
 

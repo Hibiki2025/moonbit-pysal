@@ -1,6 +1,6 @@
 # Data Provenance, Clean-Room Isolation & Distribution-Rights Ledger (`SOURCES.md`)
 
-`moonbit-pysal` (`Hibiki2025/pysal@0.2.2`) is an original, clean-room pure MoonBit implementation licensed under the verbatim OSI Apache License, Version 2.0 (`LICENSE`, 11,358 B LF, SHA-256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`).
+`moonbit-pysal` (`Hibiki2025/pysal@0.2.3`) is an original, clean-room pure MoonBit implementation licensed under the verbatim OSI Apache License, Version 2.0 (`LICENSE`, 11,358 B LF, SHA-256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`).
 
 No source code, compiled binaries, or third-party sample datasets from PySAL or any external library are copied into this repository or its published MoonBit package (`moon package --list` excludes `verification/` and `examples/public_consumer/` via `.moonignore` and is enforced by `tools/verify-package.py` + `tools/ci-package.py`).
 

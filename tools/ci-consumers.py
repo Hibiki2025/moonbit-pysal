@@ -56,7 +56,7 @@ def main() -> int:
     check("help exits 0 with subcommands", p.returncode == 0 and b"render-html" in p.stdout, p.stderr.decode("utf-8", "replace"))
 
     p = run_cli(["--version"])
-    check("version exits 0 with v0.2.2 and schema version", p.returncode == 0 and b"0.2.2" in p.stdout and b"pysal-cli/1.0" in p.stdout)
+    check("version exits 0 with v0.2.3 and schema version", p.returncode == 0 and b"0.2.3" in p.stdout and b"pysal-cli/1.0" in p.stdout)
 
     # 2. Unknown subcommand -> exit 2
     p = run_cli(["nonexistent-cmd", str(EX / "columbus_49.csv")])

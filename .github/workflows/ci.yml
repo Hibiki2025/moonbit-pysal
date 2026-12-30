@@ -29,7 +29,7 @@ jobs:
           python-version: "3.12"
       - run: python3 -m pip install --upgrade pip numpy scipy libpysal esda spreg
 
-      - name: 1. Enforce moonc >= 1.0.0-rc1 compiler floor
+      - name: 1. Enforce moonc >= 1.0.0-rc3 compiler floor
         run: python3 tools/check-moonc-version.py
 
       - name: 2. Formatting check
@@ -43,11 +43,14 @@ jobs:
       - name: 4. Type and warning check across all targets (--deny-warn)
         run: moon check --target all --deny-warn
 
-      - name: 5. 3-Backend full test suite + README.mbt.md doc-tests (--deny-warn)
+      - name: 5. 3-Backend full test suite (debug + --release) & README.mbt.md doc-tests (--deny-warn)
         run: |
           moon test --target js --deny-warn
           moon test --target wasm-gc --deny-warn
           moon test --target native --deny-warn
+          moon test --target js --release --deny-warn
+          moon test --target wasm-gc --release --deny-warn
+          moon test --target native --release --deny-warn
 
       - name: 6. 3-Backend release builds (--deny-warn)
         run: |

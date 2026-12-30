@@ -94,7 +94,7 @@ fn run_demo() -> Result[String, @pysal.PysalError] {
   )
   let sb = StringBuilder()
   sb.write_string(
-    "=== moonbit-pysal (Hibiki2025/pysal@0.2.1) Spatial Analysis Showcase ===\n",
+    "=== moonbit-pysal (Hibiki2025/pysal@0.2.3) Spatial Analysis Showcase ===\n",
   )
   sb.write_string(
     "Dataset: columbus_49 (n=" +

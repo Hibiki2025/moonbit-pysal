@@ -26,8 +26,8 @@
 - ESDA：`moran_global`（正态/随机化方差 + 置换）、双变量 `moran_bivariate`、`moran_local`（LISA 与 $\frac{1}{n}\sum I_i=I$）、`geary_global`、`getis_ord_general_g`/`getis_ord_local` 与 `join_counts`；
 - 点格局与计量：`ripley_k_l`（Border/Isotropic）、`g_function`、`clark_evans`、`kde_2d`；`ols_fit`、`ols_spatial_diagnostics`（`LM/RLM/SARMA`）、解析得分精化至 $10^{-16}$ 的极大似然 `sar_ml` / `sem_ml` / `sdm_ml`（含 LeSage-Pace 溢出）与 `gwr_select_bandwidth`（AICc）；
 - I/O 与审计：`decode_strict_text_bytes`、`parse_spatial_csv`/`parse_geojson`（`m|km|ft` 与未知语义指令 fail-closed）、`export_enriched_geojson`、`audit_esda`/`audit_spreg`/`audit_gwr`（12 项 P0-5 负控）及 `render_spatial_svg`/`render_spatial_html`；
-- 验证交付：7 份样例（`examples/`）、离线浏览器演示（`examples/web_demo/index.html`）、4 个 `cmd/` 程序、16 子命令 CLI（50 项契约与浏览器沙箱测试）、88 项三后端 `--deny-warn` 测试（含 8 项 `README.mbt.md`）、11/11 ZIP 合规门禁、67 项 NumPy/SciPy 对拍（`verification/verify_oracle.py`）与 23 项上游 PySAL 实测对拍（`verification/verify_pysal.py`，Ubuntu CI `Run 52668220515` 全绿，详见 `VALIDATION.md` 与 `SOURCES.md`）；
-- 规范外非目标：`v0.2.2` 不含 Shapefile/GeoPackage、PROJ/GDAL 投影转换、贝叶斯 MCMC、多尺度 MGWR 与瓦片服务。
+- 验证交付：7 份样例（`examples/`）、离线浏览器演示（`examples/web_demo/index.html`）、4 个 `cmd/` 程序、16 子命令 CLI（50 项契约与浏览器沙箱测试）、`moonc >= 1.0.0-rc3` 三后端 debug + `--release` 全量 `--deny-warn` 测试（88×6=528 项，含 8 项 `README.mbt.md`）、11/11 ZIP 合规门禁、67 项 NumPy/SciPy 对拍（`verification/verify_oracle.py`）与 23 项上游 PySAL 实测对拍（`verification/verify_pysal.py`，Ubuntu CI `Run 52668220515` 全绿，详见 `VALIDATION.md` 与 `SOURCES.md`）；
+- 规范外非目标：`v0.2.3` 不含 Shapefile/GeoPackage、PROJ/GDAL 投影转换、贝叶斯 MCMC、多尺度 MGWR 与瓦片服务。
 
 ## 移植或参考说明
 - 原项目名称：PySAL（`libpysal` / `esda` / `spreg` / `pointpats` / `mgwr`）

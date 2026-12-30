@@ -2,7 +2,28 @@
 
 Clean-room, pure MoonBit implementation of the core **PySAL** (`libpysal`, `esda`, `spreg`, `pointpats`, `mgwr`) spatial statistics and spatial econometrics stack — running with **zero third-party runtime dependencies** and **bit-identical numerical parity (`0.000e+00` drift)** across `js`, `wasm-gc`, and `native`.
 
-> **Published on Mooncakes.io**: `Hibiki2025/pysal@0.2.2` is live at <https://mooncakes.io/docs/Hibiki2025/pysal> (`moon add Hibiki2025/pysal@0.2.2`, fresh external install verified) and verified green on GitHub Actions CI ([Run 52668220515](https://github.com/Hibiki2025/moonbit-pysal/actions/runs/52668220515), `moonc v1.0.0-rc3`, including **23/23 live upstream `libpysal 4.15.1` / `esda 2.10.0` / `spreg 1.9.2` checks**, **11/11 package compliance mutants**, and **50/50 CLI & offline browser-demo contracts**).
+> **Published on Mooncakes.io**: `Hibiki2025/pysal@0.2.3` at <https://mooncakes.io/docs/Hibiki2025/pysal> (`moon add Hibiki2025/pysal@0.2.3`) — verified on [GitHub Actions CI](https://github.com/Hibiki2025/moonbit-pysal/actions) (`moonc >= 1.0.0-rc3`, **3-backend debug + `--release` tests**, **23/23 live upstream `libpysal 4.15.1` / `esda 2.10.0` / `spreg 1.9.2` checks**, **11/11 package compliance mutants**, and **50/50 CLI & offline browser-demo contracts**).
+
+---
+
+## Installation
+
+```bash
+moon add Hibiki2025/pysal@0.2.3
+```
+
+---
+
+## Feature Matrix
+
+| PySAL Submodule / Layer | MoonBit Module(s) | Implemented Public Capabilities | Verified Oracle Parity |
+|---|---|---|---|
+| **`libpysal` Weights & I/O** | `weights.mbt`, `weights_io.mbt` | Sparse CSR `SpatialWeights`, Polygon/Grid `Queen` & `Rook`, KNN, Distance-Band ($d^{-\alpha}$), Adaptive Gaussian/Bisquare Kernels, Higher-Order BFS & Union/Intersection, `B/R/V/S` transforms, `.gal`/`.gwt` codecs | `0.000e+00` vs `libpysal` |
+| **`esda` Spatial Autocorrelation** | `esda.mbt` | Global Moran's $I$, Bivariate Moran's $I$, Local LISA ($I_i$ + `HH/LL/HL/LH/NS` + $\frac{1}{n}\sum I_i = I$), Geary's $C$, Getis-Ord General $G$ & Local $G_i/G_i^*$, Binary Join Counts (`BB/WW/BW`), SplitMix64 permutations | `4.44e-16` – `1.60e-14` vs `esda` |
+| **`pointpats` 2D Point Patterns** | `point_pattern.mbt` | Ripley's $K(r)$ & Besag's $L(r)-r$ (`None`/`Border`/`Isotropic`), CSR Monte Carlo envelopes, Nearest-Neighbor $G(r)$, Clark-Evans $R$, 2D Gaussian KDE (Scott/Silverman/Manual) | `0.000e+00` – `5.55e-17` vs NumPy/SciPy |
+| **`spreg` Spatial Econometrics** | `spreg.mbt`, `linalg.mbt` | Householder QR OLS, `Moran_Res`, Anselin `LM/RLM/SARMA`, exact score-refined ML **SAR / SEM / SDM** (Francis QR eigenvalues + LU $\ln\lvert I-\rho W\rvert$ + exact score root `brent_root`), Fisher SEs, LeSage-Pace Direct/Indirect/Total impacts | `1.11e-16` ($\hat{\rho},\hat{\lambda}$) vs SciPy / `spreg` |
+| **`mgwr` Local Regression** | `spreg.mbt` | Fixed & Adaptive-KNN Gaussian/Bisquare **GWR**, golden-section **AICc** optimal bandwidth selection, hat-matrix $\text{tr}(S)$ & $\text{tr}(S^T S)$, local $\hat{\beta}_i$ & local $R^2_i$ | `5.68e-14` vs NumPy/SciPy |
+| **Fail-Closed I/O, Audit & Viz** | `text_decode.mbt`, `parser.mbt`, `audit.mbt`, `svg.mbt`, `report.mbt` | Strict UTF-8 / UTF-16 LE/BE BOM (16 MiB cap), fail-closed CSV & RFC 7946 GeoJSON (`m`/`km`/`ft` zero-drift), `export_enriched_geojson`, independent `audit_esda`/`audit_spreg`/`audit_gwr` (12 P0-5 tamper controls), offline 3-panel SVG, HTML5 dashboard, 16-cmd CLI & zero-CDN browser workbench | `0.000e+00` (`km` vs `m`/`ft` & 3-backend parity) |
 
 ---
 
@@ -77,21 +98,24 @@ moonbit-pysal/
 
 ## Quickstart (Clone, Test & Build)
 
-Requires MoonBit `moonc >= 1.0.0-rc1` (tested on `moonc v1.0.0-rc3+59b6157b9`), Node.js `>= 20` (for the CJS CLI), and Python `>= 3.10` with `numpy`/`scipy` (for the offline oracle).
+Requires MoonBit `moonc >= 1.0.0-rc3` (tested on `moonc v1.0.0-rc3+59b6157b9`), Node.js `>= 20` (for the CJS CLI), and Python `>= 3.10` with `numpy`/`scipy` (for the offline oracle).
 
 ```bash
 git clone https://github.com/Hibiki2025/moonbit-pysal.git
 cd moonbit-pysal
 
-# 1. Verify toolchain floor, formatting, frozen .mbti, and strict type checking
+# 1. Verify toolchain floor (>= 1.0.0-rc3), formatting, frozen .mbti, and strict type checking
 python3 tools/check-moonc-version.py
 moon fmt --check
 moon check --target all --deny-warn
 
-# 2. Run all 88 MoonBit tests (80 unit/P0-5 + 8 README.mbt.md doc-tests) across all 3 backends
+# 2. Run all 88 MoonBit tests (80 unit/P0-5 + 8 README.mbt.md doc-tests) across all 3 backends (debug + --release)
 moon test --target js --deny-warn
 moon test --target wasm-gc --deny-warn
 moon test --target native --deny-warn
+moon test --target js --release --deny-warn
+moon test --target wasm-gc --release --deny-warn
+moon test --target native --release --deny-warn
 
 # 3. Build Release artifacts across all 3 backends
 moon build --target js --release --deny-warn
@@ -272,4 +296,4 @@ Workload: full 7-fixture `cmd/audit_suite` pipeline (999 SplitMix64 permutations
 
 - **License**: Verbatim OSI [Apache License, Version 2.0](LICENSE) (`NOTICE` preserves the complete verbatim upstream PySAL BSD-3-Clause license text, non-endorsement notice, and public-domain numerical algorithm references).
 - **Provenance**: See [`SOURCES.md`](SOURCES.md) for the complete 3-tier file-by-file fixture, web-demo, and literature distribution-rights ledger.
-- **Explicit Out-of-Spec Non-Goals**: Binary GIS containers (Shapefile/GeoPackage/GeoParquet), PROJ/GDAL geodetic CRS reprojection, Bayesian MCMC large-$n$ SAR/SEM, multi-scale covariate-specific MGWR, and web tile map servers are intentionally outside `v0.2.2` scope (see [`VALIDATION.md`](VALIDATION.md) §6).
+- **Explicit Out-of-Spec Non-Goals**: Binary GIS containers (Shapefile/GeoPackage/GeoParquet), PROJ/GDAL geodetic CRS reprojection, Bayesian MCMC large-$n$ SAR/SEM, multi-scale covariate-specific MGWR, and web tile map servers are intentionally outside `v0.2.3` scope (see [`VALIDATION.md`](VALIDATION.md) §6).

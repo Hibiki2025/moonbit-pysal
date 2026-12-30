@@ -1,6 +1,18 @@
 # `Hibiki2025/pysal` Executable API Examples
 
-Executable `mbt check` documentation tests covering spatial weights, ESDA, point pattern statistics, spatial econometrics (OLS/LM/SAR/SEM/GWR), unit invariance, and offline rendering.
+- **Package Registry**: [`Hibiki2025/pysal` on mooncakes.io](https://mooncakes.io/docs/Hibiki2025/pysal)
+- **Repository**: <https://github.com/Hibiki2025/moonbit-pysal>
+- **Install**: `moon add Hibiki2025/pysal@0.2.3` (requires `moonc >= 1.0.0-rc3`, zero external runtime dependencies across `js`, `wasm-gc`, and `native`)
+
+| Domain | Core Public APIs |
+|---|---|
+| **Spatial Weights & I/O** | `queen_contiguity`, `rook_contiguity`, `grid_queen_weights`, `grid_rook_weights`, `knn_weights`, `distance_band_weights`, `adaptive_kernel_weights`, `weights_higher_order`, `weights_union`, `weights_intersection`, `parse_gal`/`to_gal`, `parse_gwt`/`to_gwt` |
+| **ESDA** | `moran_global`, `moran_bivariate`, `moran_local`, `geary_global`, `getis_ord_general_g`, `getis_ord_local`, `join_counts` |
+| **Point Patterns** | `ripley_k_l`, `g_function`, `clark_evans`, `kde_2d` |
+| **Spatial Econometrics & GWR** | `ols_fit`, `ols_spatial_diagnostics`, `sar_ml`, `sem_ml`, `sdm_ml`, `gwr_fit`, `gwr_select_bandwidth` |
+| **Fail-Closed I/O, Audit & Viz** | `decode_strict_text_bytes`, `parse_spatial_csv`, `parse_geojson`, `export_enriched_geojson`, `audit_esda`, `audit_spreg`, `audit_gwr`, `render_spatial_svg`, `render_spatial_html` |
+
+All 8 executable `mbt check` documentation tests below run under `moon test --target {js,wasm-gc,native} [--release] --deny-warn`.
 
 ## 1. Fail-Closed Spatial CSV Parsing & Coordinate Unit Invariance (`km` vs `m`)
 
